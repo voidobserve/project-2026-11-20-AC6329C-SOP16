@@ -1,0 +1,85 @@
+# ===========================================================================
+# AC632N 工程 · 编译中间文件 / 构建产物 .gitignore
+# 以下文件均可由 Code::Blocks 或 make 重新生成，不纳入版本管理。
+# 说明：gitignore 的注释必须单独成行，行尾注释会被当作模式的一部分。
+# ===========================================================================
+
+# ---------- 保留不忽略的文件（提醒） ----------
+# *.cbp  Code::Blocks 工程文件
+# *.a    静态库（cpu/bd19/liba、include_lib 等）
+# tools/ 下的工具程序，以及 uboot.boot / bd19loader.bin / ota.bin /
+# p11_code.bin / cfg_tool.bin / ex_mcu.bin / rom.lst 等固件输入文件
+
+# ---------- 编译器通用中间产物 ----------
+# *.o-* 为编译/链接期间的临时目标文件，*.d 为头文件依赖文件
+# *.bc 为 LTO bitcode（sdk.elf.*.bc）
+*.o
+*.o-*
+*.d
+*.bc
+*.obj
+*.elf
+*.map
+*.su
+
+# ---------- 编译输出目录 ----------
+# obj/  为 Code::Blocks 输出目录（apps/**/board/*/obj）
+# objs/ 为 Makefile 的 BUILD_DIR 输出目录
+obj/
+objs/
+
+# ---------- Code::Blocks 自动生成文件 ----------
+*.depend
+*.layout
+
+# ---------- 预处理阶段生成（pre-build / ExtraCommands） ----------
+# sdk.ld 与 sdk_used_list.used* 由 cpu/bd19/sdk_ld.c、sdk_used_list.c 生成
+cpu/bd19/sdk.ld
+cpu/bd19/sdk_used_list.used*
+# download.bat 由 cpu/bd19/tools/download.c 生成（Linux 下为 download.sh）
+cpu/bd19/tools/download.bat
+cpu/bd19/tools/download.sh
+# isd_config.ini 由 isd_config_rule.c 生成
+cpu/bd19/tools/isd_config.ini
+
+# ---------- 链接及后处理产物（cpu/bd19/tools） ----------
+# 下面一行覆盖 sdk.elf.o / sdk.elf.*.bc / sdk.elf.objs.txt / sdk.elf.resolution.txt
+cpu/bd19/tools/sdk.elf.*
+cpu/bd19/tools/sdk.lst
+cpu/bd19/tools/symbol_tbl.txt
+cpu/bd19/tools/app.bin
+cpu/bd19/tools/data_code.bin
+# 后处理拆分出的中间段文件（Windows 脚本会自动删除，残留也不入库）
+cpu/bd19/tools/text.bin
+cpu/bd19/tools/data.bin
+cpu/bd19/tools/aec.bin
+cpu/bd19/tools/aac.bin
+cpu/bd19/tools/aptx.bin
+cpu/bd19/tools/common.bin
+cpu/bd19/tools/bank.bin
+cpu/bd19/tools/bank[0-9]*.bin
+
+# ---------- 烧录 / 升级包产物（download/data_trans） ----------
+cpu/bd19/tools/download/data_trans/app.bin
+cpu/bd19/tools/download/data_trans/jl_isd.bin
+cpu/bd19/tools/download/data_trans/jl_isd.fw
+cpu/bd19/tools/download/data_trans/jl_isd.ufw
+cpu/bd19/tools/download/data_trans/update.ufw
+# 烧录过程产生的临时文件
+cpu/bd19/tools/download/data_trans/*.mp3
+cpu/bd19/tools/download/data_trans/*.PIX
+cpu/bd19/tools/download/data_trans/*.TAB
+cpu/bd19/tools/download/data_trans/*.res
+cpu/bd19/tools/download/data_trans/*.sty
+
+# ---------- 编辑器 / 操作系统临时文件 ----------
+*~
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 
+.agents/
+
+
