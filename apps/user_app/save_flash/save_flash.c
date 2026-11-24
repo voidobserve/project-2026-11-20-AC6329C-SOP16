@@ -2,8 +2,6 @@
 #include "system/includes.h"
 #include "syscfg_id.h"
 #include "save_flash.h"
-#include "../../../apps/user_app/rf433_key/rf433_key.h"
-#include "../../../apps/user_app/rf433_key/rf433_learn.h"
 
 #define FLASH_CRC_DATA 0xC5
 
@@ -46,9 +44,6 @@ void read_flash_device_status_init(void)
     } else {
         memcpy((u8 *)(&fc_effect), (u8 *)(&save_data.fc_save),
                sizeof(fc_effect_t));
-#if RF_433_LEARN_ENABLE
-        rf_433_addr_update(save_data.rf_433_addr); // 更新rf433遥控器的地址
-#endif
         // printf("is not first power on\n");
     }
 
@@ -90,9 +85,6 @@ void save_user_data_area3(void)
     save_data.header = FLASH_CRC_DATA; // 表示数据有效
 
     memcpy((u8 *)(&save_data.fc_save), (u8 *)(&fc_effect), sizeof(fc_effect_t));
-#if RF_433_LEARN_ENABLE
-    save_data.rf_433_addr = rf_433_addr_get();
-#endif
 
     os_time_dly(1); // 先让出cpu，处理其他任务，防止看门狗复位
     // local_irq_disable(); // 禁用中断

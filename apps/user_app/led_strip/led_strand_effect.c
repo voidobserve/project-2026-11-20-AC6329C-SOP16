@@ -8,7 +8,6 @@
 #include "asm/mcpwm.h"
 
 #include "../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/WS2812FX.H"
-#include "../../../apps/user_app/rf433_key/rf433_learn.h"
 
 volatile fc_effect_t fc_effect; // 幻彩灯串效果数据
 void set_fc_effect(void);
@@ -853,22 +852,6 @@ static void ls_scene_effect(void)
 }
 
 /**
- * @brief 涂鸦的配对效果
- *
- */
-static void ls_ty_pair_effect(void)
-{
-}
-
-/**
- * @brief 自定义效果集合
- *
- */
-static void ls_custom_effect(void)
-{
-}
-
-/**
  * @brief 光纤灯的流星集合
  *
  */
@@ -1050,14 +1033,6 @@ static void ls_music_effect(void)
 // }
 
 /**
- * @brief 涂抹效果集合
- *
- */
-static void ls_smear_adjust_effect(void)
-{
-}
-
-/**
  * @brief 静态效果集合
  *
  */
@@ -1080,38 +1055,16 @@ void set_fc_effect(void)
         return;
     }
 
-#if RF_433_LEARN_ENABLE
-    if (RF_433_LEARN_STATUS_PROCESSING == rf_433_learn_status_get()) {
-        // 正在执行七彩灯对码成功的动画，直接退出
-        return;
-    }
-#endif // #if RF_433_LEARN_ENABLE
-
     switch (fc_effect.Now_state) {
     // 幻彩场景
     case IS_light_scene:
         ls_scene_effect();
         break;
 
-    // 配对模式
-    case ACT_TY_PAIR:
-        // ls_ty_pair_effect();
-        break;
-
-    // 自定义效果模式
-    case ACT_CUSTOM:
-        // ls_custom_effect();
-        break;
-
     // 音乐模式
     case IS_light_music:
         ls_music_effect();
 
-        break;
-
-    // 涂抹模式
-    case IS_smear_adjust:
-        // ls_smear_adjust_effect();
         break;
 
     // 静态模式

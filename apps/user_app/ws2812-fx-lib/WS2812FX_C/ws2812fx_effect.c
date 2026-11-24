@@ -4627,54 +4627,6 @@ u16 colorful_lights_auto(void)
 // 七彩灯动画 end
 // ==============================================================
 
-/**
- * @brief 在成功完成 rf 433 学习/对码操作后，让七彩灯闪烁几次
- *
- * @return u16
- */
-u16 colorful_lights_flash_when_learn_success(void)
-{
-    static u8 flash_times = 0;
-
-    if (0 == _seg_rt->counter_mode_call)
-    {
-        // 第一次进入，清空变量
-        flash_times = 0;
-        Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
-    }
-
-    if (0 == _seg_rt->aux_param)
-    {
-        _seg_rt->counter_mode_step++;
-        _seg_rt->counter_mode_step %= _seg->c_n;
-
-        Adafruit_NeoPixel_fill_with_max_brightness(_seg->colors[_seg_rt->counter_mode_step], _seg->start, _seg_len);
-    }
-    else
-    {
-        Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
-        flash_times++;
-    }
-
-    // printf("_seg_rt->counter_mode_step %u\n", _seg_rt->counter_mode_step);
-    // printf("colors %lu\n", _seg->colors[_seg_rt->counter_mode_step]);
-
-    _seg_rt->aux_param = !_seg_rt->aux_param;
-
-    // if (flash_times >= 8)
-    if (flash_times >= 4) // 经过 flash_times * 2 次调用，才会恢复回原来的动画
-    {
-        flash_times = 0;
-
-        // 给处理用户消息的线程发送消息，让它恢复回原来的动画
-        os_taskq_post("msg_task", 1, MSG_RF_433_LEARN_SUCCEED_HANDLE_DONE);
-    }
-
-    // printf("__LINE__ %u\n", __LINE__);
-
-    return 200;
-}
-
 u16 colorful_lights_effect_close(void)
 {
     Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len); // 全段填黑色，灭灯

@@ -101,52 +101,19 @@ typedef enum
     EXTERIOR_MIC, // 外部麦克风
 } MIC_TYPE_T;
 
-typedef enum
-{
-    IR_TIMER_NO = 0, // 无定时
-    IR_TIMER_30MIN = 30 * 60 * 1000,
-    IR_TIMER_60MIN = 60 * 60 * 1000,
-    IR_TIMER_90MIN = 90 * 60 * 1000,
-    IR_TIMER_120MIN = 120 * 60 * 1000,
-} AUTO_TIME_T;
-
 enum
 {
     MSG_SEQUENCER_NONE = 0x00,
     MSG_SEQUENCER_ONE_WIRE_SEND_INFO, // 使能单线发送（控制电机）
     // MSG_METEOR_LIGHTS_ON,             // 流星灯开启
 
-    MSG_RF_433_LEARN_FAIL,                // 学习/对码 失败（原因：超时）
-    MSG_RF_433_LEARN_SUCCEED,             // 学习/对码 成功（完成）
-    MSG_RF_433_LEARN_SUCCEED_HANDLE_DONE, // 学习/对码 成功对应的处理事件完成
-
     MSG_USER_SAVE_INFO, // 将数据写入flash
 };
 
 void set_static_mode(u8 r, u8 g, u8 b);
 
-// void ls_add_speed(void); // 遥控器控制 -- 添加速度
-// void ls_sub_speed(void); // 遥控器控制 -- 减去速度
-
-// void ls_add_bright(void); // 遥控器控制 -- 亮度加
-// void ls_sub_bright(void); // 遥控器控制 -- 亮度减
-
 void colorful_lights_set_brightness(u8 percent);
 void colorful_lights_set_speed(u8 percent);
-void meteor_lights_set_speed(u8 percent);
-
-void ls_add_sensitive(void); // 遥控器控制 -- 灵敏度加
-void ls_sub_sensitive(void); // 遥控器控制 -- 灵敏度减
-
-void ls_add_mode_InAPP(void); // 遥控器控制 -- 模式切换 顺序
-void ls_sub_mode_InAPP(void); // 遥控器控制 -- 模式切换 逆序
-
-void ls_add_motor_speed(void); // 遥控器控制 -- 电机速度 变快
-void ls_sub_motor_speed(void); // 遥控器控制 -- 电机速度 变慢
-
-void ls_add_star_speed(void);             // 遥控器控制 -- 流星灯速度 变快
-void ls_sub_star_speed(void);             // 遥控器控制 -- 流星灯速度 变慢
-void meteor_set_mode_can_be_cycled(void); // 遥控器设置流星灯模式（可以循环）
 
 void soft_turn_on_the_light(void); // 软开灯处理
 void soft_turn_off_lights(void);   // 软关灯处理

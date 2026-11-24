@@ -154,7 +154,6 @@ u16 colorful_lights_sound_breath_max_brightness(void);  // 七彩灯的 声控�
 u16 colorful_lights_sound_static_max_brightness(void);  // 七彩灯的 声控静态 效果
 u16 colorful_lights_sound_twinkle_max_brightness(void); // 七彩灯的 声控跳变 效果
 
-u16 colorful_lights_flash_when_learn_success(void); // 学习成功后，七彩灯回执行的模式，然后回到原本的模式
 u16 colorful_lights_effect_close(void); // 七彩灯的 关闭 模式（熄灭七彩灯）
 
 #endif

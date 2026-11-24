@@ -1,6 +1,5 @@
 #include "cpu.h"
 #include "led_strip_sys.h"
-#include "paint_tool.h"
 #include "dp_data_tran.h"
 #include "led_strand_effect.h"
 #include "ble_multi_profile.h"
@@ -227,9 +226,6 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
 
 // u8 Ble_Addr[6]; // 蓝牙地址
 extern hci_con_handle_t ZD_HCI_handle;
-
-extern ALARM_CLOCK alarm_clock[3];
-extern TIME_CLOCK time_clock;
 
 /**
  * @brief 向app反馈信息

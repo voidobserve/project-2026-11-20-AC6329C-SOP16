@@ -6,9 +6,7 @@
 #include "led_strip_drive.h"
 #include "one_wire.h"
 
-#define MAX_SMEAR_LED_NUM 48 // 最多48个灯/48段
-#define ALARM_NUMBER      3  // 闹钟个数
-#define MAX_SOUND         10 // 声音ADC采集个数
+#define MAX_SOUND 10 // 声音ADC采集个数
 
 // 当前模式枚举
 typedef enum
@@ -24,14 +22,6 @@ typedef enum
     COLORFUL_LIGHTS_STATIC,
 
 } Now_state_e;
-
-// 涂抹工具
-typedef enum
-{
-    IS_drum = 1,  // 油桶
-    IS_pen = 2,   // 画笔
-    IS_eraser = 3 // 橡皮檫
-} smear_tool_e;
 
 // 方向
 typedef enum
@@ -89,15 +79,6 @@ typedef enum
 } change_type_e;
 
 #pragma pack(1)
-/*----------------------------涂抹功能结构体----------------------------------*/
-typedef struct
-{
-    smear_tool_e smear_tool;
-    color_t rgb[MAX_SMEAR_LED_NUM];
-} smear_adjust_t;
-
-/*----------------------------静态模式结构体----------------------------------*/
-
 /*----------------------------幻彩情景结构体----------------------------------*/
 typedef struct
 {
@@ -110,33 +91,6 @@ typedef struct
     unsigned short speed;        // 由档位决定
 
 } dream_scene_t;
-
-/*----------------------------倒计时结构体----------------------------------*/
-typedef struct
-{
-    unsigned char set_on_off;
-    unsigned long time;
-} countdown_t;
-
-typedef struct
-{
-
-    u8 hour;
-    u8 minute;
-    u8 second;
-    u8 week;
-
-} TIME_CLOCK;
-
-typedef struct
-{
-    u8 week;
-    u8 hour;
-    u8 minute;
-    u8 on_off;
-    u8 mode;
-
-} ALARM_CLOCK;
 
 typedef struct
 {
@@ -186,8 +140,6 @@ typedef struct
         app_rgb_mode; // 七彩灯的模式索引，一般由app设置，目前加入了遥控器切换
 
 } fc_effect_t;
-
-// countdown_t zd_countdown[ALARM_NUMBER];
 
 #pragma pack()
 

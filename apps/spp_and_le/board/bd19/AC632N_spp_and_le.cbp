@@ -135,11 +135,9 @@
 					<Add directory="../../../common/third_party_profile/jieli/gatt_common" />
 					<Add directory="../../../user_app/ws2812-fx-lib/Adafruit_NeoPixel_C" />
 					<Add directory="../../../user_app/ws2812-fx-lib/WS2812FX_C" />
-					<Add directory="../../../user_app/hardware" />
 					<Add directory="../../../user_app/one_wire" />
 					<Add directory="../../../user_app/protocol" />
 					<Add directory="../../../user_app/led_strip" />
-					<Add directory="../../../user_app/rf433_key" />
 					<Add directory="../../../user_app/save_flash" />
 					<Add directory="../../../user_app" />
 					<Add directory="../../../../include_lib/btstack/le" />
@@ -891,10 +889,6 @@
 		<Unit filename="../../../common/update/update.c">
 			<Option compilerVar="CC" />
 		</Unit>
-		<Unit filename="../../../user_app/hardware/hardware.c">
-			<Option compilerVar="CC" />
-		</Unit>
-		<Unit filename="../../../user_app/hardware/hardware.h" />
 		<Unit filename="../../../user_app/led_strip/led_strand_effect.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -911,10 +905,6 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../../../user_app/led_strip/led_strip_voice.h" />
-		<Unit filename="../../../user_app/led_strip/paint_tool.c">
-			<Option compilerVar="CC" />
-		</Unit>
-		<Unit filename="../../../user_app/led_strip/paint_tool.h" />
 		<Unit filename="../../../user_app/one_wire/one_wire.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -923,22 +913,10 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../../../user_app/protocol/dp_data_tran.h" />
-		<Unit filename="../../../user_app/rf24g_key/rf24g_app.c">
-			<Option compilerVar="CC" />
-		</Unit>
-		<Unit filename="../../../user_app/rf24g_key/rf24g_app.h" />
 		<Unit filename="../../../user_app/rf24g_key/rf24g_key.c">
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../../../user_app/rf24g_key/rf24g_key.h" />
-		<Unit filename="../../../user_app/rf433_key/rf433_key.c">
-			<Option compilerVar="CC" />
-		</Unit>
-		<Unit filename="../../../user_app/rf433_key/rf433_key.h" />
-		<Unit filename="../../../user_app/rf433_key/rf433_learn.c">
-			<Option compilerVar="CC" />
-		</Unit>
-		<Unit filename="../../../user_app/rf433_key/rf433_learn.h" />
 		<Unit filename="../../../user_app/save_flash/save_flash.c">
 			<Option compilerVar="CC" />
 		</Unit>
