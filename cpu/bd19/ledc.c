@@ -15,7 +15,9 @@ static void (*ledc1_isr_cbfun)(void) = NULL;
 static OS_SEM ledc0_sem;
 static OS_SEM ledc1_sem;
 
-static unsigned char tran_finish = 1;
+/* 每个控制器的发送忙标志：两条灯带可以同时发送，互不丢帧 */
+static volatile u8 ledc_tran_busy[2] = {0, 0};
+
 ___interrupt
 // AT_VOLATILE_RAM_CODE
 void ledc_isr(void)
@@ -23,7 +25,7 @@ void ledc_isr(void)
     if (JL_LEDC0->CON & BIT(7)) {
         JL_LEDC0->CON |= BIT(6);
         // os_sem_post(&ledc0_sem);
-        tran_finish = 1;
+        ledc_tran_busy[0] = 0;
         if (ledc0_isr_cbfun) {
             ledc0_isr_cbfun();
         }
@@ -31,7 +33,7 @@ void ledc_isr(void)
     if (JL_LEDC1->CON & BIT(7)) {
         JL_LEDC1->CON |= BIT(6);
         // os_sem_post(&ledc1_sem);
-        tran_finish = 1;
+        ledc_tran_busy[1] = 0;
         if (ledc1_isr_cbfun) {
             ledc1_isr_cbfun();
         }
@@ -41,25 +43,31 @@ void ledc_isr(void)
 static u8 t_div[9] = {1, 2, 3, 6, 12, 24, 48, 96, 192};
 void ledc_init(const struct ledc_platform_data *arg)
 {
+    static u8 ledc_clk_inited = 0;
+
     gpio_set_die(arg->port, 1);
     gpio_set_direction(arg->port, 0);
     gpio_set_pull_up(arg->port, 0);
     gpio_set_pull_down(arg->port, 0);
     gpio_set_fun_output_port(arg->port, FO_LEDC0_DO + arg->index, 0, 1);
 
-    //std_48M
-    JL_LEDCK->CLK &= ~(0b11 << 0);
-    JL_LEDCK->CLK |= (0b11 << 0);
-    //set div
-    JL_LEDCK->CLK &= ~(0xff << 8);
-    JL_LEDCK->CLK |= ((t_div[arg->t_unit] - 1) << 8);
+    /* 两个控制器共用同一个时基，只需要初始化一次 */
+    if (!ledc_clk_inited) {
+        ledc_clk_inited = 1;
+        //std_48M
+        JL_LEDCK->CLK &= ~(0b11 << 0);
+        JL_LEDCK->CLK |= (0b11 << 0);
+        //set div
+        JL_LEDCK->CLK &= ~(0xff << 8);
+        JL_LEDCK->CLK |= ((t_div[arg->t_unit] - 1) << 8);
+
+        // os_sem_create(&ledc0_sem, 1);
+        // os_sem_create(&ledc1_sem, 1);
+        request_irq(16, 1, ledc_isr, 0);
+        // request_irq(16, 3, ledc_isr, 0);
+    }
 
     JL_LEDCx[arg->index]->CON = BIT(6);
-
-    // os_sem_create(&ledc0_sem, 1);
-    // os_sem_create(&ledc1_sem, 1);
-    request_irq(16, 1, ledc_isr, 0);
-    // request_irq(16, 3, ledc_isr, 0);
     if (arg->cbfun) {
         if (arg->index == 0) {
             ledc0_isr_cbfun = arg->cbfun;
@@ -113,34 +121,42 @@ void ledc_send_rgbbuf(u8 index, u8 *rgbbuf, u32 led_num, u16 again_cnt)
     JL_LEDCx[index]->CON |= BIT(6);
 }
 
+/**
+ * @brief 中断方式发送一帧灯珠数据
+ *
+ * @param index      控制器号（0 / 1）
+ * @param buf        数据缓存，按灯珠芯片要求的字节顺序排列
+ * @param total_bits 本帧总共要发送的数据位
+ *                    = 灯珠数量 × 每颗灯的位数（单色灯 8 位，RGB 灯 24 位）
+ * @param again_cnt  循环发送次数（0 表示发一次）
+ */
+void ledc_send_bits_isr(u8 index, u8 *buf, u32 total_bits, u16 again_cnt)
+{
+    if (!total_bits) {
+        return;
+    }
+    if (ledc_tran_busy[index]) { // 上一帧还没发完，丢弃本帧
+        return;
+    }
+    ledc_tran_busy[index] = 1;
+    JL_LEDCx[index]->ADR = (u32)buf;
+    JL_LEDCx[index]->FD = total_bits;
+    JL_LEDCx[index]->LP = again_cnt;
+    JL_LEDCx[index]->CON |= BIT(0); // 启动
+    JL_LEDCx[index]->CON |= BIT(5); // 使能中断
+}
+
+/**
+ * @brief 单色灯带（每颗灯 1 字节）发送
+ *
+ * @param index      控制器号
+ * @param rgbbuf     数据缓存
+ * @param led_num    灯珠数量
+ * @param again_cnt  循环发送次数
+ */
 void ledc_send_rgbbuf_isr(u8 index, u8 *rgbbuf, u32 led_num, u16 again_cnt)
 {
- 
-    if (!led_num) {
-        return;
-    }
-    if(tran_finish == 0)    //未发送完成
-    {
-        return;
-    }
-    // if (index == 0) {
-    //     os_sem_pend(&ledc0_sem, 0);
-    // } else {
-    //     os_sem_pend(&ledc1_sem, 0);
-    // }
-    tran_finish = 0;
-    JL_LEDCx[index]->ADR = (u32)rgbbuf;
-    // JL_LEDCx[index]->FD = led_num * 3 * 8;
-    // JL_LEDCx[index]->FD = (u32)led_num * 7; // 控制总共发送的数据位（如果超出了灯珠驱动芯片的个数，在静态显示时会导致灯光闪烁）
-    /*
-        控制总共发送的数据位（如果超出了灯珠驱动芯片的个数，在静态显示时会导致灯光闪烁）
-        例如，只有5个单色灯珠，发送数据位 == 5 * 8 == 40，如果超过了40位，会导致灯光闪烁
-    */ 
-    JL_LEDCx[index]->FD = (u32)led_num * 8; // 单色灯，每个灯8位数据，控制亮度
-    // JL_LEDCx[index]->FD = (u32)led_num * 8 + 16; // 最后16位是亮度补偿（实际测试好像不是，会导致第一个灯闪烁）
-    JL_LEDCx[index]->LP = again_cnt;
-    JL_LEDCx[index]->CON |= BIT(0);//启动
-    JL_LEDCx[index]->CON |= BIT(5);//使能中断
+    ledc_send_bits_isr(index, rgbbuf, (u32)led_num * 8, again_cnt);
 }
 
 // *INDENT-OFF*

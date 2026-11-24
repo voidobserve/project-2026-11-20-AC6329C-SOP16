@@ -7,6 +7,7 @@
 #define USER_BLE_NOTIFY_SEND_BUFF_MAX_LEN 30
 // 发送缓冲区中，最大的指令数量：
 #define USER_BLE_NOTIFY_SEND_BUFF_MAX_NUM 30
+
 typedef struct
 {
     // 发送缓冲区
@@ -17,12 +18,15 @@ typedef struct
     u8 send_buff_tail;
     u8 send_buff_num;
 
-    // 存放指令
+    // 存放指令（可以在任意线程调用）
     void (*param_put)(u8 *buff, u16 len);
-    // 指令处理函数
+    // 指令处理函数：没有数据时阻塞等待
     void (*param_handle)(void);
 } user_ble_notify_t;
 
 extern volatile user_ble_notify_t user_ble_notify_obj;
+
+/* 初始化（创建信号量），必须在 param_put 之前调用 */
+void user_ble_notify_init(void);
 
 #endif

@@ -1,778 +1,572 @@
-
-
+#include "system/includes.h"
 #include "led_strip_sys.h"
-#include "Adafruit_NeoPixel.H"
+#include "led_strip_drive.h"
 #include "led_strand_effect.h"
+#include "one_wire.h"
+#include "WS2812FX.H"
+#include "Adafruit_NeoPixel.H"
+#include "ws2812fx_effect.h"
 
-#include "../../../apps/user_app/protocol/dp_data_tran.h"
-#include "../../../apps/user_app/one_wire/one_wire.h"
-#include "../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/ws2812fx_effect.h"
+/* 逻辑像素缓冲的通道排列（内部用，与灯珠实际顺序无关） */
+#define LED_PIXEL_SEQUENCE NEO_RBGW
 
-#include "user_include.h"
+led_state_t led_state; // 全部灯效状态
 
-#define MAX_BRIGHT_RANK  10
-#define MAX_SPEED_RANK   10
-#define MIN_BRIGHT_VALUE 10
-#define MIN_SLOW_SPEED   500
-#define MAX_FAST_SPEED   10
+/* 4 颗 RGB 灯的默认参数：模式、亮度、速度各不相同 */
+static const rgb_light_cfg_t led_rgb_default[LED_LIGHT_NUM] = {
+    {0x1D, 100, 100, {0, 0, 0, 0}}, // 七彩呼吸
+    {0x0A, 75, 80, {0, 0, 0, 0}},   // 七色渐变
+    {0x08, 55, 60, {0, 0, 0, 0}},   // 七色跳变
+    {0x15, 35, 40, {0, 0, 0, 0}},   // 七色频闪
+};
 
-#if (LED_STRIP_TYPE == TYPE_Fiber_optic_lights)
-#define MAX_MUSIC_EFFECT_NUMBER (4)
-#elif (LED_STRIP_TYPE == TYPE_Magic_lights)
-#define MAX_MUSIC_EFFECT_NUMBER (12)
-#endif
+/* 模式编号 0 ~ 6 对应的预设静态色 */
+static const color_t led_static_preset[LED_STATIC_PRESET_NUM] = {
+    {255, 0, 0, 0},   // 红
+    {0, 255, 0, 0},   // 绿
+    {0, 0, 255, 0},   // 蓝
+    {0, 255, 255, 0}, // 青
+    {255, 255, 0, 0}, // 黄
+    {255, 0, 255, 0}, // 紫
+    {0, 0, 0, 255},   // 纯白（走 W 通道，由输出层映射成白光）
+};
 
-// 效果数据初始化
-void fc_data_init(void)
+/****************************************************************** 初始化 */
+void led_state_set_default(void)
 {
-    // 灯具
-    fc_effect.on_off_flag = DEVICE_ON; // 灯为开启状态
-    fc_effect.led_num = 12 + 1; // 灯带的总灯珠数量（xx 个流星灯 + 1七彩灯）
-    // fc_effect.state_before_into_music = IS_STATIC;
-    fc_effect.Now_state = IS_STATIC; // 当前运行状态 静态
-    fc_effect.rgb.r = 255;
-    fc_effect.rgb.g = 0;
-    fc_effect.rgb.b = 0;
-#ifdef LED_STRIP_RGBW
-    // fc_effect.rgb.w = 255;
-    fc_effect.rgb.w = 0;
-#endif
-    fc_effect.dream_scene.c_n = 1; // 颜色数量为1
-    fc_effect.app_b = 100;         // 反馈给app的亮度
-    fc_effect.b = (u16)fc_effect.app_b * 255 / 100;
+    u8 i;
 
-    // fc_effect.ls_b = (MAX_BRIGHT_RANK - 1);
-    // fc_effect.ls_b = (MIN_BRIGHT_VALUE);
+    memset(&led_state, 0, sizeof(led_state));
 
-    fc_effect.app_speed = 50;
-    /*
-        MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 2000
-        一般只用 200 ~ 2000 这个范围，
-        这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 2000
+    led_state.on_off = DEVICE_ON;
+    led_state.work_mode = LED_WORK_MODE_RGB;
+    led_state.active_light = LED_LIGHT_ALL;
+    led_state.light_num = LED_LIGHT_NUM;
 
-        MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 5000
-        一般只用 200 ~ 5000 这个范围，
-        这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 5000
-    */
-    // fc_effect.dream_scene.speed = 2000 - ((u32)fc_effect.app_speed * (2000 - 200) / 100);
-    fc_effect.dream_scene.speed =
-        5000 - ((u32)fc_effect.app_speed * (5000 - 200) / 100);
-    // fc_effect.ls_speed = 3;
-    fc_effect.sequence = NEO_RBGW;
-    fc_effect.auto_f = IS_PAUSE;
-
-    // fc_effect.music.s = 80;
-    fc_effect.music.s = 100; // 默认灵敏度为最大
-    fc_effect.music.m = 0;
-    fc_effect.music.m_type = 0;
-
-    // fc_effect.colorful_lights_sensitivity = 80; // 七彩灯声控模式下，对应的灵敏度
-    fc_effect.colorful_lights_sensitivity =
-        85; // 七彩灯声控模式下，对应的灵敏度
-    // fc_effect.colorful_lights_sensitivity = 100; // 七彩灯声控模式下，对应的灵敏度
-
-    fc_effect.app_rgb_mode = 0;
-    // 闹钟
-    // zd_countdown[0].set_on_off = DEVICE_OFF;
-    // zd_countdown[1].set_on_off = DEVICE_OFF;
-    // zd_countdown[2].set_on_off = DEVICE_OFF;
-    // ====================================================================
-    // 流星
-    fc_effect.star_on_off = DEVICE_ON;
-    fc_effect.star_index = 1;
-    fc_effect.app_star_speed = 80;
-    // fc_effect.app_star_speed = 20;
-    fc_effect.star_speed = (u32)330 * fc_effect.app_star_speed / 100;
-    // fc_effect.star_speed = (u32)100 * fc_effect.app_star_speed / 100;
-    fc_effect.meteor_period = 2; // 默认 2 秒  周期值
-    fc_effect.period_cnt =
-        fc_effect.meteor_period * 1000; // 周期值计数值，单位 ms
-    fc_effect.mode_cycle = 0;           // 模式完成一个循环的标志
-    // fc_effect.meteor_lights_sensitivity = 80;              // 流星灯声控模式下，对应的灵敏度
-    fc_effect.meteor_lights_sensitivity = 85; // 流星灯声控模式下，对应的灵敏度
-    // fc_effect.meteor_lights_sensitivity = 100; // 流星灯声控模式下，对应的灵敏度
-
-    // 电机
-    fc_effect.motor_on_off = DEVICE_ON;           // 默认 电机开启
-    fc_effect.base_ins.mode = MOTOR_MODE_FORWARD; // 默认正转
-    fc_effect.base_ins.last_mode = MOTOR_MODE_FORWARD;
-    fc_effect.motor_speed_index = 0; // 电机模式或电机速度索引
-    fc_effect.base_ins.period = motor_period[fc_effect.motor_speed_index];
-    // fc_effect.base_ins.sensitivity = 80; // 电机声控模式下，对应的灵敏度
-    fc_effect.base_ins.sensitivity = 85; // 电机声控模式下，对应的灵敏度
-    // fc_effect.base_ins.sensitivity = 100; // 电机声控模式下，对应的灵敏度
-}
-
-// void OpenMortor(void);
-// static u8 tk = 0;
-/*********************************************************
- *
- *      软件开机  关机 API
- *
- *********************************************************/
-void soft_turn_on_the_light(void) // 软开灯处理
-{
-    fc_effect.on_off_flag = DEVICE_ON;
-
-    // motor_Init();
-
-    if (DEVICE_ON == fc_effect.motor_on_off) {
-        /*
-            如果在开灯之前，记录的电机状态是开着的，
-            这里也要一并打开电机
-        */
-
-        // 如果在开机前，电机是开着的，则恢复电机在开机前的状态
-        // if (6 == fc_effect.base_ins.mode)
-        // {
-        //     // 如果电机的模式是6（关闭），则改为4
-        //     fc_effect.base_ins.mode = 4;
-        // }
-
-        // if (fc_effect.base_ins.mode == MOTOR_MODE_STOP)
-        // {
-        //     // 如果电机模式是停止，改为默认的正转
-        //     fc_effect.base_ins.mode = MOTOR_MODE_FORWARD;
-        // }
-
-        fc_effect.base_ins.mode = fc_effect.base_ins.last_mode;
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        led_state.rgb[i] = led_rgb_default[i];
     }
 
-    motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
-    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
-    // printf("fc_effect.motor_speed_index %u\n", (u16)fc_effect.motor_speed_index); // 打印电机的速度索引
+    led_state.music.mode = 0;
+    led_state.music.sensitivity = 85;
+    led_state.music.mic_type = PHONE_MIC;
+    led_state.music.rgb = led_color_make(255, 255, 255);
 
-    set_fc_effect();         // 设置七彩灯的动画
-    ls_meteor_stat_effect(); // 设置流星灯的动画
+    led_state.meteor.on_off = DEVICE_ON;
+    led_state.meteor.mode = 1;
+    led_state.meteor.speed = 80;
+    led_state.meteor.period = 2;
+    led_state.meteor.sensitivity = 85;
+    led_state.meteor.mode_cycle = 0;
+    led_state.meteor.period_cnt = (u16)led_state.meteor.period * 1000;
 
-    fb_led_on_off_state(); // 与app同步开关状态
-    fd_meteor_on_off();    // 向app反馈流星灯开关的状态
-    fb_motor_mode();       // 向app反馈电机的模式
-    fb_motor_speed();      // 向app反馈电机转速
+    led_state.meteor_brightness = 100;
 
-    os_taskq_post("msg_task", 1, MSG_USER_SAVE_INFO);
-
-    printf("soft_turn_on_the_light\n");
+    motor_state_set_default();
 }
 
-void soft_turn_off_lights(void) // 软关灯处理
+/****************************************************************** 输出层 */
+u8 led_dim_byte(u8 value, u8 brightness)
 {
-    fc_effect.on_off_flag = DEVICE_OFF;
-
-    /*
-        不给 fc_effect.motor_on_off 赋值为 DEVICE_OFF
-        下一次开灯时，要能够打开电机
-    */
-    // one_wire_set_mode(6); // 关闭电机
-    if (fc_effect.base_ins.mode != MOTOR_MODE_STOP) {
-        fc_effect.base_ins.last_mode = fc_effect.base_ins.mode;
+    if (brightness >= LED_FULL_BRIGHTNESS) {
+        return value;
     }
-    fc_effect.base_ins.mode = MOTOR_MODE_STOP;
-    motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
-    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
-
-    // 关闭七彩灯：（让七彩灯一直熄灭）
-    WS2812FX_setSegment_colorOptions(
-        0,                             // 第0段
-        0,                             // 起始位置
-        0,                             // 结束位置
-        &colorful_lights_effect_close, // 效果
-        0,                             // 颜色
-        0,                             // 速度
-        0);                          // 选项，这里像素点大小：3 REVERSE决定方向
-    WS2812FX_resetSegmentRuntime(0); // 清除指定段的显示缓存
-    WS2812FX_running_flag_set();
-
-    WS2812FX_setSegment_colorOptions(
-        1,                           // 第0段
-        1,                           // 起始位置
-        fc_effect.led_num - 1,       // 结束位置
-        &close_metemor,              // 效果
-        0,                           // 颜色
-        fc_effect.star_speed,        // 速度
-        0);                          // 选项，这里像素点大小：3 REVERSE决定方向
-    WS2812FX_resetSegmentRuntime(1); // 清除指定段的显示缓存
-    WS2812FX_running_flag_set();
-
-    // WS2812FX_stop();
-    // WS2812FX_strip_off();
-
-    fb_led_on_off_state(); // 与app同步开关状态
-    fd_meteor_on_off();    // 向app反馈流星灯开关的状态
-    fb_motor_mode();       // 向app反馈电机的模式
-    fb_motor_speed();      // 向app反馈电机转速
-
-    os_taskq_post("msg_task", 1, MSG_USER_SAVE_INFO);
-    printf("soft_turn_off_lights\n");
+    return (u8)(((u16)value * brightness + 127) / 255);
 }
 
-/**
- * @brief 打开 七彩灯
- *      注意：调用前要先确保七彩灯的模式对应
- *
- * @return * void
- */
-void colorful_light_open(void)
+u8 led_rgb_brightness_scale(u8 light)
 {
-    fc_effect.on_off_flag = DEVICE_ON;
-    set_fc_effect(); // 设置七彩灯的动画
+    if (light >= LED_LIGHT_NUM) {
+        return 0;
+    }
+    return (u8)((u16)led_state.rgb[light].brightness * LED_FULL_BRIGHTNESS /
+                100);
 }
 
-/**
- * @brief 关闭 七彩灯
- *
- * @return * void
- */
-void colorful_light_close(void)
+u8 led_meteor_brightness_scale(void)
 {
-    fc_effect.on_off_flag = DEVICE_OFF;
-    // 关闭七彩灯：（让七彩灯一直熄灭）
-    WS2812FX_setSegment_colorOptions(
-        0,                             // 第0段
-        0,                             // 起始位置
-        0,                             // 结束位置
-        &colorful_lights_effect_close, // 效果
-        0,                             // 颜色
-        0,                             // 速度
-        0);                          // 选项，这里像素点大小：3 REVERSE决定方向
-    WS2812FX_resetSegmentRuntime(0); // 清除指定段的显示缓存
-    WS2812FX_running_flag_set();
+    return (u8)((u16)led_state.meteor_brightness * LED_FULL_BRIGHTNESS / 100);
 }
 
-// 打开 电机
-void motor_open(void)
+/****************************************************************** 速度映射 */
+/* 0 ~ 100（100 最快）映射到段速度值（数值越小越快） */
+static u16 led_rgb_speed_value(u8 percent)
 {
-    fc_effect.motor_on_off = DEVICE_ON;
-
-    // if (fc_effect.base_ins.mode == MOTOR_MODE_STOP)
-    // {
-    //     // 如果之前电机是停止状态，改成默认的 正转
-    //     fc_effect.base_ins.mode = MOTOR_MODE_FORWARD;
-    // }
-
-    fc_effect.base_ins.mode = fc_effect.base_ins.last_mode;
-
-    motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
-    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
+    if (percent > 100) {
+        percent = 100;
+    }
+    return (u16)(LED_SPEED_SLOW -
+                 ((u32)percent * (LED_SPEED_SLOW - LED_SPEED_FAST)) / 100);
 }
 
-// 关闭 电机
-void motor_close(void)
+static u16 led_meteor_speed_value(u8 percent)
 {
-    fc_effect.motor_on_off = DEVICE_OFF;
-    // one_wire_set_mode(6); // 关闭电机
+    if (percent > 100) {
+        percent = 100;
+    }
+    return (
+        u16)(LED_METEOR_SPEED_SLOW -
+             ((u32)percent * (LED_METEOR_SPEED_SLOW - LED_METEOR_SPEED_FAST)) /
+                 100);
+}
 
-    if (fc_effect.base_ins.mode != MOTOR_MODE_STOP) {
-        fc_effect.base_ins.last_mode = fc_effect.base_ins.mode;
+/****************************************************************** 效果应用 */
+/* 单颗 RGB 灯：按自己的模式/速度/颜色配置到对应的段 */
+void led_rgb_light_apply(u8 light)
+{
+    const led_effect_desc_t *desc;
+    const led_mode_desc_t *mode_desc;
+    color_t colors[MAX_NUM_COLORS];
+    u8 color_num;
+    u8 mode;
+    u8 i;
+
+    if (light >= LED_LIGHT_NUM) {
+        return;
     }
 
-    fc_effect.base_ins.mode = MOTOR_MODE_STOP;
-    motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
-    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
-}
+    mode = led_state.rgb[light].mode;
 
-/**
- * @brief 设置动态模式的速度值
- *
- * @param percent  0 ~ 100 %
- */
-void colorful_lights_set_speed(u8 percent)
-{
-    // 将速度值限制在 200 ~ 5000 ， 0 ~ 100 % 映射到 5000 ~ 200
-    // 速度值越小，速度越快
-    fc_effect.dream_scene.speed =
-        5000 - ((u32)fc_effect.app_speed * (5000 - 200) / 100);
-}
-
-void colorful_lights_set_brightness(u8 percent)
-{
-    /*
-        七彩灯的亮度值范围： 0 ~ 255 ，
-        但是只用到 25（255的10%） ~ 255，
-        这里通过计算，将 fc_effect.app_b 的 0 ~ 100 映射到 25 ~ 255
-    */
-    fc_effect.b = (u16)percent * (255 - 25) / 100 + 25;
-}
-
-/*********************************************************
- *
- *      亮度 速度 灵敏度 流星 API
- *
- *********************************************************/
-// const u8 led_b_array[MAX_BRIGHT_RANK] = {
-//     MIN_BRIGHT_VALUE, 50, 75, 100, 125,
-//     150, 175, 200, 225, 255}; // 0-255
-// const u16 led_speed_array[MAX_SPEED_RANK] = {
-//     MAX_FAST_SPEED, 100, 150, 200, 250,
-//     300, 350, 400, 450, MIN_SLOW_SPEED}; // 0-500
-
-/**
- * @brief  APP设置亮度
- *
- * @param tp_b  0-100
- */
-void app_set_bright(u8 tp_b)
-{
-    if (tp_b > 100) {
-        tp_b = 100;
-    }
-
-    fc_effect.app_b = tp_b;
-    /*
-        七彩灯的亮度值范围： 0 ~ 255 ，
-        但是只用到 25（255的10%） ~ 255，
-        这里通过计算，将 fc_effect.app_b 的 0 ~ 100 映射到 25 ~ 255
-    */
-    // fc_effect.b = (u16)fc_effect.app_b * (255 - 25) / 100 + 25;
-    colorful_lights_set_brightness(tp_b);
-    WS2812FX_setBrightness(fc_effect.b);
-
-    printf("app_brightness = %u\n", (u16)fc_effect.app_b);
-    printf("fc_effect.b = %u\n", (u16)fc_effect.b);
-}
-
-/**
- * @brief APP设置速度
- *
- * @param tp_speed  0-100  0是最慢  100是最快
- */
-void app_set_speed(u8 tp_speed)
-{
-    // if (fc_effect.Now_state != IS_light_scene)
-    // {
-    //     // 如果七彩灯不处于对应的动态模式，则返回
-    //     return;
-    // }
-
-    if (tp_speed > 100) {
-        tp_speed = 100;
-    }
-
-    fc_effect.app_speed = tp_speed;
-    /*
-        MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 2000
-        一般只用 200 ~ 2000 这个范围，
-        这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 2000
-
-        MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 5000
-        一般只用 200 ~ 5000 这个范围，
-        这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 5000
-    */
-    // fc_effect.dream_scene.speed = 2000 - ((u32)fc_effect.app_speed * (2000 - 200) / 100);
-    // fc_effect.dream_scene.speed = 5000 - ((u32)fc_effect.app_speed * (5000 - 200) / 100);
-    colorful_lights_set_speed(tp_speed);
-
-    printf("app_speed = %u\n", (u16)fc_effect.app_speed);
-    printf("fc_effect.dream_scene.speed = %u\n",
-           (u16)fc_effect.dream_scene.speed);
-}
-
-/**
- * @brief 遥控加亮度
- *
- * @param b
- */
-// void ls_add_bright(void)
-// {
-
-//     if (fc_effect.Now_state == IS_STATIC)
-//     {
-//         if (fc_effect.ls_b < (MAX_BRIGHT_RANK - 1))
-//             fc_effect.ls_b++;
-//         fc_effect.app_b = (fc_effect.ls_b + 1) * 10;
-//         fc_effect.b = led_b_array[fc_effect.ls_b];
-//         fb_bright();
-//         WS2812FX_setBrightness(fc_effect.b);
-//     }
-
-//     // printf(" fc_effect.b = %d", fc_effect.b);
-// }
-
-/**
- * @brief 遥控减亮度
- *
- * @param b
- */
-// void ls_sub_bright(void)
-// {
-//     if (fc_effect.Now_state == IS_STATIC)
-//     {
-//         if (fc_effect.ls_b > 0)
-//             fc_effect.ls_b--;
-
-//         fc_effect.app_b = (fc_effect.ls_b + 1) * 10;
-//         fc_effect.b = led_b_array[fc_effect.ls_b];
-//         fb_bright();
-//         WS2812FX_setBrightness(fc_effect.b);
-//     }
-
-//     // printf(" fc_effect.b = %d", fc_effect.b);
-// }
-
-/**
- * @brief 遥控加速度
- *
- */
-// void ls_add_speed(void)
-// {
-//     if (fc_effect.Now_state == IS_light_scene)
-//     {
-//         // 数值越小，速度越快：
-//         if (fc_effect.ls_speed > 0)
-//             fc_effect.ls_speed--;
-//         fc_effect.app_speed = 100 - (fc_effect.ls_speed) * 10;
-//         fc_effect.dream_scene.speed = led_speed_array[fc_effect.ls_speed];
-//         fb_speed();
-//         set_fc_effect();
-//     }
-
-//     // printf("  fc_effect.dream_scene.speed = %d", fc_effect.dream_scene.speed);
-// }
-
-/**
- * @brief 遥控减速度
- *
- */
-// void ls_sub_speed(void)
-// {
-
-//     if (fc_effect.Now_state == IS_light_scene)
-//     {
-//         // 数值越大，速度越慢：
-//         if (fc_effect.ls_speed < (MAX_SPEED_RANK - 1))
-//             fc_effect.ls_speed++;
-//         fc_effect.app_speed = 100 - (fc_effect.ls_speed) * 10;
-//         fc_effect.dream_scene.speed = led_speed_array[fc_effect.ls_speed];
-//         fb_speed();
-//         set_fc_effect();
-//     }
-
-//     // printf("  fc_effect.dream_scene.speed = %d", fc_effect.dream_scene.speed);
-// }
-
-/**
- * @brief  app设置灵敏度
- *
- * @param tp_s  0-100;
- */
-void app_set_sensitive(u8 tp_s)
-{
-    // 目前是同时设置所有的灵敏度
-    fc_effect.colorful_lights_sensitivity = tp_s;
-    fc_effect.meteor_lights_sensitivity = tp_s;
-    fc_effect.base_ins.sensitivity = tp_s;
-    fc_effect.music.s = tp_s;
-}
-
-/**
- * @brief 设置声控使用手机麦还是外部麦
- *
- * @param tp_ty
- */
-void set_music_type(u8 tp_ty)
-{
-    tp_ty == 1 ? (fc_effect.music.m_type = EXTERIOR_MIC)
-               : (fc_effect.music.m_type = PHONE_MIC);
-}
-
-/**
- * @brief 选择音乐效果
- *
- * @param tp_m
- */
-void app_set_music_mode(u8 tp_m)
-{
-    if (fc_effect.music.m < MAX_MUSIC_EFFECT_NUMBER) {
-        fc_effect.music.m = tp_m;
+    if (mode < LED_STATIC_PRESET_NUM) {
+        // 预设静态色
+        desc = led_effect_desc_get(LED_EFFECT_STATIC);
+        colors[0] = led_static_preset[mode];
+        color_num = 1;
+    } else if (mode == LED_MODE_CUSTOM_STATIC) {
+        // app 下发的自定义静态色
+        desc = led_effect_desc_get(LED_EFFECT_STATIC);
+        colors[0] = led_state.rgb[light].static_color;
+        color_num = 1;
     } else {
-        fc_effect.music.m = 0;
+        // 动态模式
+        mode_desc = led_mode_desc_get(mode);
+        if (!mode_desc) {
+            return;
+        }
+        desc = led_effect_desc_get(mode_desc->effect);
+        color_num = mode_desc->color_num;
+        for (i = 0; i < color_num; i++) {
+            colors[i] = led_color_from_u32(mode_desc->colors[i]);
+        }
     }
-    fc_effect.Now_state = IS_light_music;
-    set_fc_effect();
+
+    led_segment_apply(LED_SEG_RGB_1 + light, light, light, desc,
+                      led_rgb_speed_value(led_state.rgb[light].speed), colors,
+                      color_num);
 }
 
-/*********************************************************
- *
- *      流星效果设置 API
- *
- *********************************************************/
-
-// 时间递减
-// sub:减数，ms
-// 放在了while循环，10ms减一次
-// fc_effect.meteor_period = 8;//默认8秒  周期值
-// fc_effect.period_cnt = fc_effect.meteor_period*1000;  //ms,运行时的计数器 8000ms
-void meteor_period_sub(void)
+/* 声控模式：4 颗灯跑同一套声控动画，各自的亮度和速度独立 */
+static void led_music_apply(u8 light)
 {
+    const led_effect_desc_t *desc;
+    color_t color = led_color_make(255, 255, 255);
+    u8 effect;
 
-    if (fc_effect.period_cnt > 10) {
-        fc_effect.period_cnt -= 10;
+    switch (led_state.music.mode) {
+    case 0:
+        effect = LED_EFFECT_MUSIC_GRADUAL;
+        break;
+    case 1:
+        effect = LED_EFFECT_MUSIC_BREATH;
+        break;
+    case 2:
+        effect = LED_EFFECT_MUSIC_STATIC;
+        break;
+    case 3:
+        effect = LED_EFFECT_MUSIC_TWINKLE;
+        break;
+    default:
+        return;
+    }
+
+    desc = led_effect_desc_get(effect);
+    led_segment_apply(LED_SEG_RGB_1 + light, light, light, desc, 100, &color,
+                      1);
+}
+
+/* 手机麦克风律动：显示手机下发的颜色 */
+static void led_phone_mic_apply(u8 light)
+{
+    const led_effect_desc_t *desc = led_effect_desc_get(LED_EFFECT_STATIC_MAX);
+
+    led_segment_apply(LED_SEG_RGB_1 + light, light, light, desc,
+                      led_rgb_speed_value(led_state.rgb[light].speed),
+                      &led_state.music.rgb, 1);
+}
+
+void led_meteor_apply(void)
+{
+    led_effect_desc_t desc;
+    color_t color = led_color_make(255, 255, 255);
+    const led_meteor_mode_desc_t *mode_desc;
+    u16 speed = led_meteor_speed_value(led_state.meteor.speed);
+
+    if (led_state.meteor.on_off == DEVICE_OFF) {
+        // 熄灭流星灯
+        desc.effect = close_metemor;
+        desc.options = NO_OPTIONS;
     } else {
-        fc_effect.period_cnt = 0; // 计数器清零
-        if (fc_effect.mode_cycle) // 模式循环完成，更新
-        {
-            fc_effect.period_cnt = fc_effect.meteor_period * 1000;
-            fc_effect.mode_cycle = 0;
+        mode_desc = led_meteor_mode_desc_get(led_state.meteor.mode);
+        if (!mode_desc) {
+            return;
+        }
+        desc.effect = mode_desc->effect;
+        desc.options = mode_desc->options;
+    }
+
+    led_segment_apply(LED_SEG_METEOR, METEOR_PIXEL_FIRST, LED_PIXEL_NUM - 1,
+                      &desc, speed, &color, 1);
+}
+
+void led_effect_apply(void)
+{
+    u8 i;
+
+    if (led_state.on_off == DEVICE_OFF) {
+        return;
+    }
+
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        switch (led_state.work_mode) {
+        case LED_WORK_MODE_MUSIC:
+            led_music_apply(i);
+            break;
+        case LED_WORK_MODE_PHONE_MIC:
+            led_phone_mic_apply(i);
+            break;
+        case LED_WORK_MODE_RGB:
+        default:
+            led_rgb_light_apply(i);
+            break;
         }
     }
 }
+/****************************************************************** 重配请求 */
+/* 只置标志：真正的 WS2812FX 配置在灯效线程里做，避免多线程同时改段参数 */
+static volatile u8 led_apply_mask = 0;
 
-// 0:计时完成
-// 1：计时中
-u8 get_effect_p(void)
+void led_request_apply(u8 mask)
 {
-    if (fc_effect.period_cnt > 0)
-        return 1;
-    else
-        return 0;
+    led_apply_mask |= mask;
 }
 
-/**
- * @brief 设置流星周期时间
- *
- * @param tp_p
- */
-void app_set_meteor_pro(u8 tp_p)
+void led_apply_now(void)
 {
-    if (tp_p >= 2 && tp_p <= 20) {
-        fc_effect.meteor_period = tp_p;
-        fc_effect.period_cnt = (u16)fc_effect.meteor_period * 1000;
-    }
+    u8 mask = led_apply_mask;
+    u8 i;
 
-    printf("fc_effect.meteor_period = %u\n", (u16)fc_effect.meteor_period);
-    printf("fc_effect.period_cnt = %u\n", (u16)fc_effect.period_cnt);
-}
-
-/**
- * @brief 通过app设置流星开关
- *
- * @param tp_sw // 1 -- 开启，2--关闭
- */
-void app_set_on_off_meteor(u8 tp_sw)
-{
-    if (1 == tp_sw) {
-        fc_effect.star_on_off = DEVICE_ON;
-    } else {
-        fc_effect.star_on_off = DEVICE_OFF;
-    }
-
-    if (DEVICE_ON == fc_effect.star_on_off) {
-        ls_meteor_stat_effect();
-    } else {
-        WS2812FX_stop();
-        WS2812FX_setSegment_colorOptions(
-            1,                     // 第0段
-            1,                     // 起始位置
-            fc_effect.led_num - 1, // 结束位置
-            &close_metemor,        // 效果
-            0,                     // 颜色
-            fc_effect.star_speed,  // 速度
-            0);                    // 选项，这里像素点大小：3 REVERSE决定方向
-        // WS2812FX_start();
-        WS2812FX_resetSegmentRuntime(1); // 重置流星灯所在的段运行时参数
-        WS2812FX_running_flag_set();
-    }
-
-    // printf("fc_effect.star_on_off == %u\n", (u16)fc_effect.star_on_off);
-}
-
-/**
- * @brief app设置流星模式
- *
- *
- * @param tp_m
- */
-void app_set_mereor_mode(u8 tp_m)
-{
-    if (tp_m <= 16) // void custom_meteor_effect(void)有关
-    {
-        fc_effect.star_index = tp_m;
-        ls_meteor_stat_effect();
-#if USER_DEBUG_ENABLE
-        printf(" fc_effect.star_index  = %d\n", fc_effect.star_index);
-#endif
-    } else {
-#if USER_DEBUG_ENABLE
-        printf("func: app_set_mereor_mode\n");
-        printf("param error\n");
-#endif
-    }
-}
-
-#define MAX_STAR_SEPPD 300
-/**
- * @brief APP设置流星速度
- *
- * @param tp_s
- */
-void app_set_mereor_speed(u8 tp_s)
-{
-    if (DEVICE_OFF == fc_effect.star_on_off)
+    if (mask == 0) {
         return;
-    fc_effect.app_star_speed = tp_s;
-
-    /*
-        tp_s ： 0 ~ 100
-        最后得到的 fc_effect.star_speed 会在 30 ~ 330
-    */
-    fc_effect.star_speed =
-        MAX_STAR_SEPPD * (100 - fc_effect.app_star_speed + 10) / 100;
-    printf("fc_effect.app_star_speed = %u\n", (u16)fc_effect.app_star_speed);
-    printf("fc_effect.star_speed = %u\n", (u16)fc_effect.star_speed);
-}
-
-/*********************************************************
- *
- *      灯光效果设置 API
- *
- *********************************************************/
-
-ON_OFF_FLAG get_on_off_state(void)
-{
-    return fc_effect.on_off_flag;
-}
-
-// void set_on_off_led(u8 on_off)
-// {
-//     if (on_off == DEVICE_ON)
-//     {
-//         soft_turn_on_the_light(); // 开灯
-//     }
-//     else
-//     {
-//         soft_turn_off_lights(); // 关灯
-//     }
-// }
-
-/**
- * @brief APP设置纯白光的颜色
- *
- * @param tp_w  0-100
- */
-void app_set_w(u8 tp_w)
-{
-#if LED_STRIP_RGBW
-    fc_effect.Now_state = IS_STATIC;
-    fc_effect.rgb.r = 0;
-    fc_effect.rgb.g = 0;
-    fc_effect.rgb.b = 0;
-    fc_effect.rgb.w = (u32)tp_w * 255 / 100;
-    set_fc_effect(); // 效果调度
-#endif
-}
-
-// 静态效果设置
-void set_static_mode(u8 r, u8 g, u8 b)
-{
-    fc_effect.Now_state = IS_STATIC;
-    fc_effect.rgb.r = r;
-    fc_effect.rgb.g = g;
-    fc_effect.rgb.b = b;
-    fc_effect.rgb.w = 0;
-
-    // printf("r = %d, g = %d, b = %d", r, g, b);
-
-#if LED_STRIP_RGBW
-
-    // if (fc_effect.rgb.r == 0xFF &&
-    //     fc_effect.rgb.g == 0xFF &&
-    //     fc_effect.rgb.b == 0xFF)
-    // {
-
-    //     fc_effect.rgb.r = 0;
-    //     fc_effect.rgb.g = 0;
-    //     fc_effect.rgb.b = 0;
-    //     fc_effect.rgb.w = 255;
-    // }
-    // else
-    // {
-    //     fc_effect.rgb.w = 0;
-    // }
-#endif
-
-    set_fc_effect(); // 效果调度
-}
-
-/**
- * @brief 七彩灯设置为静态模式，颜色值由传参设定
- *
- * @param colors_structure 结构体必须包含 r、g、b、w 成员
- *
- */
-void colorful_lights_set_static_mode(color_t colors_structure)
-{
-    fc_effect.Now_state = IS_STATIC;
-
-    fc_effect.rgb.r = colors_structure.r;
-    fc_effect.rgb.g = colors_structure.g;
-    fc_effect.rgb.b = colors_structure.b;
-    fc_effect.rgb.w = colors_structure.w;
-
-    set_fc_effect(); // 效果调度
-}
-
-/**
- * @brief 七彩灯设置为静态模式，颜色值由传参设定
- *
- * @param color 颜色 （需要注意RGBW顺序）
- */
-void colorful_lights_set_static_color(u32 color)
-{
-    fc_effect.Now_state = IS_STATIC;
-
-    fc_effect.rgb.r = color >> 16;
-    fc_effect.rgb.g = color >> 8;
-    fc_effect.rgb.b = color;
-    fc_effect.rgb.w = color >> 24;
-
-    set_fc_effect(); // 效果调度
-}
-
-// 全彩效果初始化
-void full_color_init(void)
-{
-    WS2812FX_init(fc_effect.led_num, fc_effect.sequence); // 初始化ws2811
-    WS2812FX_setBrightness(fc_effect.b);
-
-    // set_on_off_led(fc_effect.on_off_flag);
-
-    if (fc_effect.on_off_flag == DEVICE_ON) {
-        colorful_light_open();
-    } else {
-        colorful_light_close();
     }
-    fb_led_on_off_state(); // 与app反馈七彩灯的开关状态
+    led_apply_mask = 0;
 
-    if (fc_effect.motor_on_off == DEVICE_ON) {
-        motor_open();
-    } else {
-        motor_close();
-    }
-    fb_motor_mode();  // 向app反馈电机的模式
-    fb_motor_speed(); // 向app反馈电机转速
-
-    if (fc_effect.star_on_off == DEVICE_ON) {
-        ls_meteor_stat_effect();
-    } else {
+    if (led_state.on_off == DEVICE_OFF) {
+        /* 关灯：停掉动画并输出一帧全黑 */
         WS2812FX_stop();
-        WS2812FX_setSegment_colorOptions(
-            1,                     // 第0段
-            1,                     // 起始位置
-            fc_effect.led_num - 1, // 结束位置
-            &close_metemor,        // 效果
-            0,                     // 颜色
-            fc_effect.star_speed,  // 速度
-            0);                    // 选项，这里像素点大小：3 REVERSE决定方向
-        // WS2812FX_start();
-        WS2812FX_resetSegmentRuntime(1); // 重置流星灯所在的段运行时参数
-        WS2812FX_running_flag_set();
+        WS2812FX_strip_off();
+        return;
     }
-    fd_meteor_on_off();
 
-    // extern void count_down_run(void);
-    // extern void time_clock_handler(void);
-    // sys_s_hi_timer_add(NULL, count_down_run, 10); // 注册按键扫描定时器
-    // sys_s_hi_timer_add(NULL, ir_timer_handler, 10);   // 注册按键扫描定时器
-    // sys_s_hi_timer_add(NULL, time_clock_handler, 10); // 注册按键扫描定时器
-    // sys_s_hi_timer_add(NULL, meteor_period_sub, 10); // 注册按键扫描定时器
+    WS2812FX_running_flag_set();
+
+    if (mask == LED_APPLY_ALL) {
+        led_effect_apply();
+        led_meteor_apply();
+        return;
+    }
+
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        if (mask & LED_APPLY_RGB(i)) {
+            led_rgb_light_apply(i);
+        }
+    }
+    if (mask & LED_APPLY_METEOR) {
+        led_meteor_apply();
+    }
+}
+
+/****************************************************************** 电机 */
+/* 只停机，不改变电机开关状态（总开关关灯时用） */
+static void led_motor_stop_only(void)
+{
+    if (motor_state.mode != MOTOR_MODE_STOP) {
+        motor_state.last_mode = motor_state.mode;
+    }
+    motor_state.mode = MOTOR_MODE_STOP;
+    motor_package_data(motor_state.mode, motor_state.period);
+    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
+}
+
+void led_motor_on(void)
+{
+    motor_state.on_off = DEVICE_ON;
+    motor_state.mode = motor_state.last_mode;
+    motor_package_data(motor_state.mode, motor_state.period);
+    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
+}
+
+void led_motor_off(void)
+{
+    motor_state.on_off = DEVICE_OFF;
+    led_motor_stop_only();
+}
+
+/****************************************************************** 总开关 */
+void led_power_on(void)
+{
+    led_state.on_off = DEVICE_ON;
+
+    /* 关机前电机是开着的，开灯时一并恢复 */
+    if (motor_state.on_off == DEVICE_ON) {
+        led_motor_on();
+    }
+
+    led_request_apply(LED_APPLY_ALL);
+}
+
+void led_power_off(void)
+{
+    led_state.on_off = DEVICE_OFF;
+
+    led_motor_stop_only();
+
+    /* 由灯效线程停止动画并输出一帧全黑 */
+    led_request_apply(LED_APPLY_ALL);
+}
+
+void led_power_switch(u8 on)
+{
+    if (on == DEVICE_ON) {
+        led_power_on();
+    } else {
+        led_power_off();
+    }
+}
+
+u8 led_get_on_off(void)
+{
+    return led_state.on_off;
+}
+
+/****************************************************************** RGB 灯参数 */
+/* 遍历 app 指定的目标灯：light 为 LED_LIGHT_ALL 时表示全部 */
+static u8 led_is_target(u8 target, u8 light)
+{
+    return (target == LED_LIGHT_ALL) || (target == light);
+}
+
+/* 目标灯对应的重配请求位 */
+static u8 led_apply_mask_of(u8 light)
+{
+    if (light == LED_LIGHT_ALL) {
+        return LED_APPLY_ALL;
+    }
+    if (light >= LED_LIGHT_NUM) {
+        return 0;
+    }
+    return LED_APPLY_RGB(light);
+}
+
+void led_set_mode(u8 light, u8 mode)
+{
+    u8 i;
+
+    /* 下发了具体模式，说明要退出声控模式，回到各灯独立模式 */
+    led_state.work_mode = LED_WORK_MODE_RGB;
+
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        if (!led_is_target(light, i)) {
+            continue;
+        }
+        led_state.rgb[i].mode = mode;
+    }
+
+    led_request_apply(led_apply_mask_of(light));
+}
+
+void led_set_brightness(u8 light, u8 brightness)
+{
+    u8 i;
+
+    if (brightness > 100) {
+        brightness = 100;
+    }
+
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        if (!led_is_target(light, i)) {
+            continue;
+        }
+        /* 亮度是输出层做缩放，不需要重跑动画 */
+        led_state.rgb[i].brightness = brightness;
+    }
+
+    /* 让下一帧立刻重画一次，亮度变化不用等动画的下一个周期 */
+    if (led_state.on_off == DEVICE_ON) {
+        WS2812FX_trigger();
+    }
+}
+
+void led_set_speed(u8 light, u8 speed)
+{
+    u8 i;
+
+    if (speed > 100) {
+        speed = 100;
+    }
+
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        if (!led_is_target(light, i)) {
+            continue;
+        }
+        led_state.rgb[i].speed = speed;
+    }
+
+    if (led_state.work_mode == LED_WORK_MODE_RGB) {
+        led_request_apply(led_apply_mask_of(light));
+    }
+}
+
+void led_set_static_color(u8 light, color_t color)
+{
+    u8 i;
+
+    led_state.work_mode = LED_WORK_MODE_RGB;
+
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        if (!led_is_target(light, i)) {
+            continue;
+        }
+        led_state.rgb[i].mode = LED_MODE_CUSTOM_STATIC;
+        led_state.rgb[i].static_color = color;
+    }
+
+    led_request_apply(led_apply_mask_of(light));
+}
+
+void led_set_white(u8 light, u8 percent)
+{
+    color_t color = {0, 0, 0, 0};
+
+    if (percent > 100) {
+        percent = 100;
+    }
+    color.w = (u8)((u16)percent * 255 / 100);
+    led_set_static_color(light, color);
+}
+
+/**
+ * @brief 新的 app 协议：01 02 灯索引 总灯数
+ *
+ * @param light 灯索引 0 ~ 3，LED_LIGHT_ALL 表示控制所有灯
+ * @param total 总灯数
+ */
+void led_set_light_target(u8 light, u8 total)
+{
+    if (total > 0 && total <= LED_LIGHT_NUM) {
+        led_state.light_num = total;
+    }
+
+    if (light == LED_LIGHT_ALL || light < LED_LIGHT_NUM) {
+        led_state.active_light = light;
+    }
+}
+
+/****************************************************************** 流星灯 */
+void led_meteor_switch(u8 on)
+{
+    led_state.meteor.on_off = (on == DEVICE_ON) ? DEVICE_ON : DEVICE_OFF;
+    led_request_apply(LED_APPLY_METEOR);
+}
+
+void led_meteor_set_mode(u8 mode)
+{
+    if (mode < 1 || mode > 16) {
+        return;
+    }
+    led_state.meteor.mode = mode;
+    if (led_state.meteor.on_off == DEVICE_ON) {
+        led_request_apply(LED_APPLY_METEOR);
+    }
+}
+
+void led_meteor_set_speed(u8 speed)
+{
+    if (speed > 100) {
+        speed = 100;
+    }
+    led_state.meteor.speed = speed;
+    if (led_state.meteor.on_off == DEVICE_ON) {
+        led_request_apply(LED_APPLY_METEOR);
+    }
+}
+
+void led_meteor_set_period(u8 period)
+{
+    if (period < 2 || period > 20) {
+        return;
+    }
+    led_state.meteor.period = period;
+    led_state.meteor.period_cnt = (u16)period * 1000;
+    led_state.meteor.mode_cycle = 0;
+}
+
+void led_meteor_set_brightness(u8 brightness)
+{
+    if (brightness > 100) {
+        brightness = 100;
+    }
+    led_state.meteor_brightness = brightness;
+
+    if (led_state.on_off == DEVICE_ON) {
+        WS2812FX_trigger();
+    }
+}
+
+/****************************************************************** 音乐/声控 */
+void led_music_set_mode(u8 mode)
+{
+    if (mode > 3) {
+        mode = 0;
+    }
+    led_state.music.mode = mode;
+    led_state.work_mode = LED_WORK_MODE_MUSIC;
+    led_request_apply(LED_APPLY_ALL);
+}
+
+void led_music_set_mic_type(u8 type)
+{
+    led_state.music.mic_type =
+        (type == EXTERIOR_MIC) ? EXTERIOR_MIC : PHONE_MIC;
+    led_state.work_mode = LED_WORK_MODE_MUSIC;
+    led_request_apply(LED_APPLY_ALL);
+}
+
+void led_music_set_sensitivity(u8 sensitivity)
+{
+    if (sensitivity > 100) {
+        sensitivity = 100;
+    }
+    led_state.music.sensitivity = sensitivity;
+    led_state.meteor.sensitivity = sensitivity;
+    motor_state.sensitivity = sensitivity;
+}
+
+void led_music_set_phone_color(color_t color)
+{
+    led_state.music.rgb = color;
+    led_state.work_mode = LED_WORK_MODE_PHONE_MIC;
+    led_request_apply(LED_APPLY_ALL);
+}
+
+/****************************************************************** 初始化 */
+void led_strip_init(void)
+{
+    led_strip_driver_init(); // 两条灯带的 ledc 控制器
+
+    WS2812FX_init(LED_PIXEL_NUM, LED_PIXEL_SEQUENCE);
+    WS2812FX_setBrightness(LED_FULL_BRIGHTNESS); // 亮度分级改到输出层做
+
+    /* 此时线程还没启动，直接应用一次 */
+    led_request_apply(LED_APPLY_ALL);
+    led_apply_now();
 }

@@ -39,5 +39,12 @@ struct ledc_platform_data {
 
 void ledc_init(const struct ledc_platform_data *arg);
 
+/* 中断方式发送一帧灯珠数据
+ * total_bits = 灯珠数量 × 每颗灯的位数（单色灯 8 位，RGB 灯 24 位） */
+void ledc_send_bits_isr(u8 index, u8 *buf, u32 total_bits, u16 again_cnt);
+
+/* 单色灯带（每颗灯 1 字节）发送 */
+void ledc_send_rgbbuf_isr(u8 index, u8 *buf, u32 led_num, u16 again_cnt);
+
 #endif
 

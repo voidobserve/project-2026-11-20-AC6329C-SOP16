@@ -1,5 +1,8 @@
 #include "rf24g_key.h"
+#include "led_strip_sys.h"
+#include "led_strip_voice.h"
 #include "led_strand_effect.h"
+#include "app_protocol.h"
 #include "save_flash.h" // 包含读写flash的接口
 #include "ws2812fx_effect.h"
 
@@ -241,831 +244,351 @@ void rf24_key_handle(void)
 }
 
 // =============================================================================
+/* ---------------------------------------------------------------- 工具 */
+/*
+    遥控器操作的灯跟随 app 当前选中的灯（led_state.active_light）：
+      静态模式：+/- 调亮度
+      动态模式：+/- 调速度
+      声控模式：+/- 调灵敏度
+*/
+#define RF24_ADJUST_STEP 10
+
+/* 读取参数时用的灯号（LED_LIGHT_ALL 时取第 1 颗） */
+static u8 rf24_read_light(void)
+{
+    return (led_state.active_light == LED_LIGHT_ALL) ? 0
+                                                     : led_state.active_light;
+}
+
+/* 当前灯是否为静态模式 */
+static u8 rf24_is_static(void)
+{
+    u8 mode = led_state.rgb[rf24_read_light()].mode;
+
+    return (mode < LED_STATIC_PRESET_NUM) || (mode == LED_MODE_CUSTOM_STATIC);
+}
+
+static void rf24_brightness_step(s8 step)
+{
+    s16 value = (s16)led_state.rgb[rf24_read_light()].brightness + step;
+
+    if (value < 0) {
+        value = 0;
+    } else if (value > 100) {
+        value = 100;
+    }
+
+    led_set_brightness(led_state.active_light, (u8)value);
+    app_report_brightness(led_state.active_light);
+}
+
+static void rf24_speed_step(s8 step)
+{
+    s16 value = (s16)led_state.rgb[rf24_read_light()].speed + step;
+
+    if (value < 0) {
+        value = 0;
+    } else if (value > 100) {
+        value = 100;
+    }
+
+    led_set_speed(led_state.active_light, (u8)value);
+    app_report_speed(led_state.active_light);
+}
+
+static void rf24_set_static(color_t color)
+{
+    led_set_static_color(led_state.active_light, color);
+    app_report_rgb_value(led_state.active_light);
+}
+
+static void rf24_set_mode(u8 mode)
+{
+    led_set_mode(led_state.active_light, mode);
+    app_report_mode(led_state.active_light);
+}
+
+/* 开关机 + 状态上报 */
+static void rf24_power(u8 on)
+{
+    led_power_switch(on);
+
+    app_report_switch();
+    app_report_meteor_switch();
+    app_report_motor_mode();
+    app_report_motor_speed();
+
+    os_taskq_post("msg_task", 1, MSG_USER_SAVE_INFO);
+}
+
+/* 亮度/速度/灵敏度 +10 */
+static void rf24_adjust_up(void)
+{
+    if (led_state.work_mode == LED_WORK_MODE_MUSIC) {
+        colorful_lights_sound_sensitivity_add();
+        app_report_sensitivity();
+    } else if (rf24_is_static()) {
+        rf24_brightness_step(RF24_ADJUST_STEP);
+    } else {
+        rf24_speed_step(RF24_ADJUST_STEP);
+    }
+}
+
+/* 亮度/速度/灵敏度 -10 */
+static void rf24_adjust_down(void)
+{
+    if (led_state.work_mode == LED_WORK_MODE_MUSIC) {
+        colorful_lights_sound_sensitivity_sub();
+        app_report_sensitivity();
+    } else if (rf24_is_static()) {
+        rf24_brightness_step(-RF24_ADJUST_STEP);
+    } else {
+        rf24_speed_step(-RF24_ADJUST_STEP);
+    }
+}
+
+// =============================================================================
+// 按键处理
+// =============================================================================
 
 void rf24g_28keys_event_r1c1_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    // printf("28keys event r1c1\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    if (IS_STATIC == fc_effect.Now_state) {
-        const u8 step = 10;
-        if (fc_effect.app_b < 100 - step) {
-            fc_effect.app_b += step;
-        } else {
-            fc_effect.app_b = 100;
-        }
-
-        /*
-            七彩灯的亮度值范围： 0 ~ 255 ，
-            但是只用到 25（255的10%） ~ 255，
-            这里通过计算，将 fc_effect.app_b 的 0 ~ 100 映射到 25 ~ 255
-        */
-        // fc_effect.b = (u16)fc_effect.app_b * (255 - 25) / 100 + 25;
-        colorful_lights_set_brightness(fc_effect.app_b);
-        WS2812FX_setBrightness(fc_effect.b);
-#if USER_DEBUG_ENABLE
-        // printf("fc_effect.app_b %u\n", (u16)fc_effect.app_b);
-        // printf("fc_effect.b %u\n", (u16)fc_effect.b);
-#endif
-        fb_bright();
-    } else if (IS_light_scene == fc_effect.Now_state && // 七彩灯的动态模式
-               (MODO_COLORFUL_LIGHTS_FLASH ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_BREATH ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_GRADUAL ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_JUMP ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_AUTO ==
-                    fc_effect.dream_scene.change_type)) {
-        // 七彩灯动态模式下，调节速度
-        // 注意：速度值是越小越快
-        const u8 step = 10;
-        if (fc_effect.app_speed < 100 - step) {
-            fc_effect.app_speed += step;
-        } else {
-            fc_effect.app_speed = 100;
-        }
-
-        /*
-            MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 2000
-            一般只用 200 ~ 2000 这个范围，
-            这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 2000
-
-            MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 5000
-            一般只用 200 ~ 5000 这个范围，
-            这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 5000
-        */
-        // fc_effect.dream_scene.speed = 2000 - ((u32)fc_effect.app_speed * (2000 - 200) / 100);
-        // fc_effect.dream_scene.speed = 5000 - ((u32)fc_effect.app_speed * (5000 - 200) / 100);
-        colorful_lights_set_speed(fc_effect.app_speed);
-#if USER_DEBUG_ENABLE
-        // printf("fc_effect.app_speed %u\n", (u16)fc_effect.app_speed);
-        // printf("fc_effect.dream_scene.speed %u\n", (u16)fc_effect.dream_scene.speed);
-#endif
-
-        fb_speed();
-    } else if (IS_light_music == fc_effect.Now_state) {
-        // 七彩灯声控模式下，调节灵敏度
-        colorful_lights_sound_sensitivity_add();
-        fc_effect.music.s = fc_effect.colorful_lights_sensitivity;
-        fb_sensitive(); // 向app反馈灵敏度
-    } else {
-        // 其他模式，直接退出，不执行后续的读写flash操作
-        return;
-    }
+    rf24_adjust_up();
 }
 
 void rf24g_28keys_event_r1c2_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    // printf("28keys event r1c2\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    if (IS_STATIC == fc_effect.Now_state) {
-        // 注意：不能让灯光亮度减到0%，灯光会熄灭
-        const u8 step = 10;
-        if (fc_effect.app_b > 0 + step) {
-            fc_effect.app_b -= step;
-        } else {
-            fc_effect.app_b = 0;
-        }
-
-        /*
-            七彩灯的亮度值范围： 0 ~ 255 ，
-            但是只用到 25（255的10%） ~ 255，
-            这里通过计算，将 fc_effect.app_b 的 0 ~ 100 映射到 25 ~ 255
-        */
-        // fc_effect.b = (u16)fc_effect.app_b * (255 - 25) / 100 + 25;
-        colorful_lights_set_brightness(fc_effect.app_b);
-        WS2812FX_setBrightness(fc_effect.b);
-#if USER_DEBUG_ENABLE
-        // printf("fc_effect.app_b %u\n", (u16)fc_effect.app_b);
-        // printf("fc_effect.b %u\n", (u16)fc_effect.b);
-#endif
-
-        fb_bright();
-    } else if (IS_light_scene == fc_effect.Now_state && // 七彩灯的动态模式
-               (MODO_COLORFUL_LIGHTS_FLASH ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_BREATH ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_GRADUAL ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_JUMP ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_AUTO ==
-                    fc_effect.dream_scene.change_type)) {
-        // 七彩灯动态模式下，调节速度
-        // 注意：速度值是越小越快
-        const u8 step = 10;
-        if (fc_effect.app_speed > 0 + step) {
-            fc_effect.app_speed -= step;
-        } else {
-            fc_effect.app_speed = 0;
-        }
-
-        /*
-            MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 2000
-            一般只用 200 ~ 2000 这个范围，
-            这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 2000
-
-            MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 5000
-            一般只用 200 ~ 5000 这个范围，
-            这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 5000
-        */
-        // fc_effect.dream_scene.speed = 2000 - ((u32)fc_effect.app_speed * (2000 - 200) / 100);
-        // fc_effect.dream_scene.speed = 5000 - ((u32)fc_effect.app_speed * (5000 - 200) / 100);
-        colorful_lights_set_speed(fc_effect.app_speed);
-#if USER_DEBUG_ENABLE
-        // printf("fc_effect.app_speed %u\n", (u16)fc_effect.app_speed);
-        // printf("fc_effect.dream_scene.speed %u\n", (u16)fc_effect.dream_scene.speed);
-#endif
-
-        fb_speed();
-    } else if (IS_light_music == fc_effect.Now_state) {
-        // 七彩灯声控模式下，调节灵敏度
-        colorful_lights_sound_sensitivity_sub();
-        fc_effect.music.s = fc_effect.colorful_lights_sensitivity;
-        fb_sensitive(); // 向app反馈灵敏度
-    } else {
-        // 其他模式，直接退出，不执行后续的读写flash操作
-        return;
-    }
+    rf24_adjust_down();
 }
 
 void rf24g_28keys_event_r1c3_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    // printf("28keys event r1c3\n");
-#endif
-    // 只关 七彩灯 和 电机
-    colorful_light_close();
-    fb_led_on_off_state(); // 与app同步开关状态
-
-    motor_close();
-    fb_motor_mode();  // 向app反馈电机的模式
-    fb_motor_speed(); // 向app反馈电机转速
+    // 关灯 + 关电机 + 关流星灯
+    rf24_power(DEVICE_OFF);
 }
 
 void rf24g_28keys_event_r1c4_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    // printf("28keys event r1c4\n");
-#endif
-
-    // 只开 七彩灯 和 电机
-    colorful_light_open();
-    fb_led_on_off_state(); // 与app反馈七彩灯的开关状态
-
-    motor_open();
-    fb_motor_mode();  // 向app反馈电机的模式
-    fb_motor_speed(); // 向app反馈电机转速
+    // 开灯 + 开电机 + 开流星灯
+    rf24_power(DEVICE_ON);
 }
 
 void rf24g_28keys_event_r2c1_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r2c1\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    if (IS_STATIC == fc_effect.Now_state) {
-        const u8 step = 10;
-        if (fc_effect.app_b < 100 - step) {
-            fc_effect.app_b += step;
-        } else {
-            fc_effect.app_b = 100;
-        }
-
-        /*
-            七彩灯的亮度值范围： 0 ~ 255 ，
-            但是只用到 25（255的10%） ~ 255，
-            这里通过计算，将 fc_effect.app_b 的 0 ~ 100 映射到 25 ~ 255
-        */
-        // fc_effect.b = (u16)fc_effect.app_b * (255 - 25) / 100 + 25;
-        colorful_lights_set_brightness(fc_effect.app_b);
-        WS2812FX_setBrightness(fc_effect.b);
-#if USER_DEBUG_ENABLE
-        // printf("fc_effect.app_b %u\n", (u16)fc_effect.app_b);
-        // printf("fc_effect.b %u\n", (u16)fc_effect.b);
-#endif
-        fb_bright();
-    } else if (IS_light_scene == fc_effect.Now_state && // 七彩灯的动态模式
-               (MODO_COLORFUL_LIGHTS_FLASH ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_BREATH ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_GRADUAL ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_JUMP ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_AUTO ==
-                    fc_effect.dream_scene.change_type)) {
-        // 七彩灯动态模式下，调节速度
-        // 注意：速度值是越小越快
-        const u8 step = 10;
-        if (fc_effect.app_speed < 100 - step) {
-            fc_effect.app_speed += step;
-        } else {
-            fc_effect.app_speed = 100;
-        }
-
-        /*
-            MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 2000
-            一般只用 200 ~ 2000 这个范围，
-            这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 2000
-
-            MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 5000
-            一般只用 200 ~ 5000 这个范围，
-            这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 5000
-        */
-        // fc_effect.dream_scene.speed = 2000 - ((u32)fc_effect.app_speed * (2000 - 200) / 100);
-        // fc_effect.dream_scene.speed = 5000 - ((u32)fc_effect.app_speed * (5000 - 200) / 100);
-        colorful_lights_set_speed(fc_effect.app_speed);
-#if USER_DEBUG_ENABLE
-        // printf("fc_effect.app_speed %u\n", (u16)fc_effect.app_speed);
-        // printf("fc_effect.dream_scene.speed %u\n", (u16)fc_effect.dream_scene.speed);
-#endif
-
-        fb_speed();
-    } else if (IS_light_music == fc_effect.Now_state) {
-        // 七彩灯声控模式下，调节灵敏度
-        colorful_lights_sound_sensitivity_add();
-        fc_effect.music.s = fc_effect.colorful_lights_sensitivity;
-        fb_sensitive(); // 向app反馈灵敏度
-    } else {
-        // 其他模式，直接退出，不执行后续的读写flash操作
-        return;
-    }
+    rf24_adjust_up();
 }
 
 void rf24g_28keys_event_r2c2_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r2c2\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    if (IS_STATIC == fc_effect.Now_state) {
-        // 注意：不能让灯光亮度减到0%，灯光会熄灭
-        const u8 step = 10;
-        if (fc_effect.app_b > 0 + step) {
-            fc_effect.app_b -= step;
-        } else {
-            fc_effect.app_b = 0;
-        }
-
-        /*
-            七彩灯的亮度值范围： 0 ~ 255 ，
-            但是只用到 25（255的10%） ~ 255，
-            这里通过计算，将 fc_effect.app_b 的 0 ~ 100 映射到 25 ~ 255
-        */
-        // fc_effect.b = (u16)fc_effect.app_b * (255 - 25) / 100 + 25;
-        colorful_lights_set_brightness(fc_effect.app_b);
-        WS2812FX_setBrightness(fc_effect.b);
-#if USER_DEBUG_ENABLE
-        // printf("fc_effect.app_b %u\n", (u16)fc_effect.app_b);
-        // printf("fc_effect.b %u\n", (u16)fc_effect.b);
-#endif
-
-        fb_bright();
-    } else if (IS_light_scene == fc_effect.Now_state && // 七彩灯的动态模式
-               (MODO_COLORFUL_LIGHTS_FLASH ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_BREATH ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_GRADUAL ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_JUMP ==
-                    fc_effect.dream_scene.change_type ||
-                MODE_COLORFUL_LIGHTS_AUTO ==
-                    fc_effect.dream_scene.change_type)) {
-        // 七彩灯动态模式下，调节速度
-        // 注意：速度值是越小越快
-        const u8 step = 10;
-        if (fc_effect.app_speed > 0 + step) {
-            fc_effect.app_speed -= step;
-        } else {
-            fc_effect.app_speed = 0;
-        }
-
-        /*
-            MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 2000
-            一般只用 200 ~ 2000 这个范围，
-            这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 2000
-
-            MODO_COLORFUL_LIGHTS_FLASH ~ MODE_COLORFUL_LIGHTS_AUTO 模式中，速度值范围：0 ~ 5000
-            一般只用 200 ~ 5000 这个范围，
-            这里通过计算将 fc_effect.dream_scene.speed 的值限制在 200 ~ 5000
-        */
-        // fc_effect.dream_scene.speed = 2000 - ((u32)fc_effect.app_speed * (2000 - 200) / 100);
-        // fc_effect.dream_scene.speed = 5000 - ((u32)fc_effect.app_speed * (5000 - 200) / 100);
-        colorful_lights_set_speed(fc_effect.app_speed);
-#if USER_DEBUG_ENABLE
-        // printf("fc_effect.app_speed %u\n", (u16)fc_effect.app_speed);
-        // printf("fc_effect.dream_scene.speed %u\n", (u16)fc_effect.dream_scene.speed);
-#endif
-
-        fb_speed();
-    } else if (IS_light_music == fc_effect.Now_state) {
-        // 七彩灯声控模式下，调节灵敏度
-        colorful_lights_sound_sensitivity_sub();
-        fc_effect.music.s = fc_effect.colorful_lights_sensitivity;
-        fb_sensitive(); // 向app反馈灵敏度
-    } else {
-        // 其他模式，直接退出，不执行后续的读写flash操作
-        return;
-    }
+    rf24_adjust_down();
 }
 
 void rf24g_28keys_event_r2c3_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r2c3\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
 
-    // 使用固定的声控模式：
-    fc_effect.Now_state = IS_light_music;
-    fc_effect.music.m = 1; // 设置 声控模式索引
-    set_fc_effect();
+    // 声控模式
+    led_music_set_mode(1);
+    app_report_music_mode();
 }
 
 void rf24g_28keys_event_r2c4_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r2c4\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-// 七彩灯没有打开 -> 开启七彩灯
-// 总开关：开 七彩灯 + 电机 + 流星灯
-#if USER_DEBUG_ENABLE
-        printf("coloful light open\n");
-#endif
-        colorful_light_open();
-        fb_led_on_off_state(); // 与app反馈七彩灯的开关状态
-
-        motor_open();
-        fb_motor_mode();  // 向app反馈电机的模式
-        fb_motor_speed(); // 向app反馈电机转速
-
-        app_set_on_off_meteor(1); // 总开关同时打开流星灯
-        fd_meteor_on_off();       // 向app反馈流星灯开关状态
-    } else {
-// 七彩灯已经打开 -> 关闭七彩灯
-#if USER_DEBUG_ENABLE
-        printf("coloful light close\n");
-#endif
-        // 总开关：关 七彩灯 + 电机 + 流星灯
-        colorful_light_close();
-        fb_led_on_off_state(); // 与app同步开关状态
-
-        motor_close();
-        fb_motor_mode();  // 向app反馈电机的模式
-        fb_motor_speed(); // 向app反馈电机转速
-
-        app_set_on_off_meteor(2); // 总开关同时关闭流星灯
-        fd_meteor_on_off();       // 向app反馈流星灯开关状态
-    }
+    // 总开关：开/关 七彩灯 + 电机 + 流星灯
+    rf24_power((led_get_on_off() == DEVICE_ON) ? DEVICE_OFF : DEVICE_ON);
 }
 
 void rf24g_28keys_event_r3c1_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r3c1\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    colorful_lights_set_static_color(RED);
+    rf24_set_static(led_color_make(255, 0, 0)); // 红
 }
 
 void rf24g_28keys_event_r3c2_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r3c2\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    colorful_lights_set_static_color(GREEN);
+    rf24_set_static(led_color_make(0, 255, 0)); // 绿
 }
 
 void rf24g_28keys_event_r3c3_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r3c3\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    colorful_lights_set_static_color(BLUE);
+    rf24_set_static(led_color_make(0, 0, 255)); // 蓝
 }
 
 void rf24g_28keys_event_r3c4_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r3c4\n");
-#endif
+    color_t color;
+    color_t current;
 
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
 
-    // 纯白色
-    color_t color_structure = {0};
-    // 如果之前不是静态的纯白色灯光，变成静态的纯白色灯光
-    if (!(fc_effect.Now_state == IS_STATIC && fc_effect.rgb.r == 0 &&
-          fc_effect.rgb.g == 0 && fc_effect.rgb.b == 0 &&
-          fc_effect.rgb.w == 0xFF)) {
-        color_structure.r = 0;
-        color_structure.g = 0;
-        color_structure.b = 0;
-        color_structure.w = 0xFF;
+    current = led_state.rgb[rf24_read_light()].static_color;
+
+    if (led_state.rgb[rf24_read_light()].mode == LED_MODE_CUSTOM_STATIC &&
+        current.r == 0 && current.g == 0 && current.b == 0 &&
+        current.w == 0xFF) {
+        // 之前是纯白色，换成混白色
+        color = led_color_make(0xFF, 0xFF, 0xFF);
     } else {
-        // 如果之前是静态的纯白色灯光，变成混白色灯光
-        color_structure.r = 0xFF;
-        color_structure.g = 0xFF;
-        color_structure.b = 0xFF;
-        color_structure.w = 0x00;
+        // 纯白色
+        color.r = 0;
+        color.g = 0;
+        color.b = 0;
+        color.w = 0xFF;
     }
 
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(color);
 }
 
 void rf24g_28keys_event_r4c1_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r4c1\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 235;
-    color_structure.g = 84;
-    color_structure.b = 5;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(235, 84, 5));
 }
 
 void rf24g_28keys_event_r4c2_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r4c2\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 60;
-    color_structure.g = 176;
-    color_structure.b = 53;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(60, 176, 53));
 }
 
 void rf24g_28keys_event_r4c3_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r4c3\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 1;
-    color_structure.g = 145;
-    color_structure.b = 216;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(1, 145, 216));
 }
 
 void rf24g_28keys_event_r4c4_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r4c4\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    // 七彩跳变
-    ls_set_color(0, BLUE);
-    ls_set_color(1, GREEN);
-    ls_set_color(2, RED);
-    ls_set_color(3, WHITE);
-    ls_set_color(4, YELLOW);
-    ls_set_color(5, CYAN);
-    ls_set_color(6, PURPLE);
-    fc_effect.dream_scene.change_type = MODE_COLORFUL_LIGHTS_JUMP;
-    fc_effect.dream_scene.c_n = 7;
-    fc_effect.Now_state = IS_light_scene;
-    WS2812FX_resetSegmentRuntime(
-        0); // 清空灯光动画运行时使用的数据，让动画重新开始跑
-    set_fc_effect();
+    rf24_set_mode(0x08); // 七色跳变
 }
 
 void rf24g_28keys_event_r5c1_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r5c1\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 238;
-    color_structure.g = 131;
-    color_structure.b = 3;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(238, 131, 3));
 }
 
 void rf24g_28keys_event_r5c2_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r5c2\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 48;
-    color_structure.g = 185;
-    color_structure.b = 191;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(48, 185, 191));
 }
 
 void rf24g_28keys_event_r5c3_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r5c3\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 49;
-    color_structure.g = 32;
-    color_structure.b = 126;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(49, 32, 126));
 }
 
 void rf24g_28keys_event_r5c4_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r5c4\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    // 七彩渐变
-    ls_set_color(0, BLUE);
-    ls_set_color(1, GREEN);
-    ls_set_color(2, RED);
-    ls_set_color(3, WHITE);
-    ls_set_color(4, YELLOW);
-    ls_set_color(5, CYAN);
-    ls_set_color(6, PURPLE);
-    fc_effect.dream_scene.change_type = MODE_COLORFUL_LIGHTS_GRADUAL;
-    fc_effect.dream_scene.c_n = 7;
-    fc_effect.Now_state = IS_light_scene;
-    WS2812FX_resetSegmentRuntime(
-        0); // 清空灯光动画运行时使用的数据，让动画重新开始跑
-    set_fc_effect();
+    rf24_set_mode(0x0A); // 七色渐变
 }
 
 void rf24g_28keys_event_r6c1_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r6c1\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 251;
-    color_structure.g = 190;
-    color_structure.b = 4;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(251, 190, 4));
 }
 
 void rf24g_28keys_event_r6c2_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r6c2\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 0;
-    color_structure.g = 170;
-    color_structure.b = 177;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(0, 170, 177));
 }
 
 void rf24g_28keys_event_r6c3_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r6c3\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 104;
-    color_structure.g = 58;
-    color_structure.b = 146;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(104, 58, 146));
 }
 
 void rf24g_28keys_event_r6c4_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r6c4\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    // 七彩呼吸
-    ls_set_color(0, BLUE);
-    ls_set_color(1, GREEN);
-    ls_set_color(2, RED);
-    ls_set_color(3, WHITE);
-    ls_set_color(4, YELLOW);
-    ls_set_color(5, CYAN);
-    ls_set_color(6, PURPLE);
-    fc_effect.dream_scene.change_type = MODE_COLORFUL_LIGHTS_BREATH;
-    fc_effect.dream_scene.c_n = 7;
-    fc_effect.Now_state = IS_light_scene;
-    WS2812FX_resetSegmentRuntime(
-        0); // 清空灯光动画运行时使用的数据，让动画重新开始跑
-    set_fc_effect();
+    rf24_set_mode(0x1D); // 七彩呼吸
 }
 
 void rf24g_28keys_event_r7c1_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r7c1\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 255;
-    color_structure.g = 255;
-    color_structure.b = 0;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(255, 255, 0));
 }
 
 void rf24g_28keys_event_r7c2_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r7c2\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    color_t color_structure = {0};
-    color_structure.r = 2;
-    color_structure.g = 130;
-    color_structure.b = 143;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(2, 130, 143));
 }
 
 void rf24g_28keys_event_r7c3_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r7c3\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    // 粉
-    color_t color_structure = {0};
-    color_structure.r = 255;
-    color_structure.g = 0;
-    color_structure.b = 255;
-    color_structure.w = 0;
-    colorful_lights_set_static_mode(color_structure);
+    rf24_set_static(led_color_make(255, 0, 255)); // 粉
 }
 
 void rf24g_28keys_event_r7c4_click_handle(void)
 {
-#if USER_DEBUG_ENABLE
-    printf("28keys event r7c4\n");
-#endif
-
-    if (fc_effect.on_off_flag == DEVICE_OFF) {
-        // 七彩灯没有打开，直接返回
+    if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-
-    // 七彩频闪
-    ls_set_color(0, BLUE);
-    ls_set_color(1, GREEN);
-    ls_set_color(2, RED);
-    ls_set_color(3, WHITE);
-    ls_set_color(4, YELLOW);
-    ls_set_color(5, CYAN);
-    ls_set_color(6, PURPLE);
-    fc_effect.dream_scene.change_type = MODO_COLORFUL_LIGHTS_FLASH;
-
-    fc_effect.dream_scene.c_n = 7;
-    fc_effect.Now_state = IS_light_scene;
-    WS2812FX_resetSegmentRuntime(
-        0); // 清空灯光动画运行时使用的数据，让动画重新开始跑
-
-    set_fc_effect();
+    rf24_set_mode(0x15); // 七色频闪
 }
 
 const rf24_key_handle_func_t rf24_28keys_handle_func_buff[RF24G_28_KEY_EVENT_MAX] = {

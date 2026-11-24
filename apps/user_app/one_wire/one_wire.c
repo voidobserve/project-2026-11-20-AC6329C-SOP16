@@ -2,7 +2,7 @@
 // 控制步进电机
 #include "system/includes.h"
 #include "one_wire.h"
-#include "led_strand_effect.h"
+#include "led_strip_sys.h"
 #include "led_strip_voice.h"
 #include "user_include.h"
 
@@ -12,6 +12,9 @@ u8 motor_period[6] = {
     21, 26, 35}; // 转速  app指令，需要将 8 13 18 21 26 转换成相应的16进制
 
 static volatile u16 motor_mode_data = 0;
+
+/* 电机运行状态 */
+motor_state_t motor_state;
 
 // ======================================================================
 // 发送数据期间，使用到的各个变量和配置：
@@ -52,13 +55,13 @@ void mcu_com_init(void)
 
 //     u8 p;
 //     send_base_ins = 0;
-//     send_base_ins |= fc_effect.base_ins.mode; // bit0 ~ bit2 电机模式
+//     send_base_ins |= motor_state.mode; // bit0 ~ bit2 电机模式
 
 //     // 验证速度值范围是否正确
 //     {
 //         for (p = 0; p < 6; p++)
 //         {
-//             if (motor_period[p] == fc_effect.base_ins.period)
+//             if (motor_period[p] == motor_state.period)
 //             {
 //                 break;
 //             }
@@ -72,7 +75,7 @@ void mcu_com_init(void)
 //         send_base_ins |= ((u16)motor_period[p] << 8); // bit8 ~ bit15，电机速度
 //     }
 
-//     if (fc_effect.base_ins.dir)
+//     if (motor_state.dir)
 //     {
 //         send_base_ins |= BIT(6); // bit6 0:正转，1:反转
 //     }
@@ -81,9 +84,9 @@ void mcu_com_init(void)
 //     send_base_ins = 0;
 
 //     // 速度值
-//     send_base_ins |= ((u16)fc_effect.base_ins.period << 8); // bit8 ~ bit15，电机速度
+//     send_base_ins |= ((u16)motor_state.period << 8); // bit8 ~ bit15，电机速度
 
-//     switch (fc_effect.base_ins.mode)
+//     switch (motor_state.mode)
 //     {
 //     case MOTOR_MODE_STOP:
 //         // send_base_ins &= ~(0x07 << 0); // 0b-000 停止
@@ -269,7 +272,7 @@ void __attribute__((weak)) make_one_wire(void)
 //     // send_en = 1;
 
 //     one_wire_send_disable();
-//     motor_mode_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
+//     motor_mode_package_data(motor_state.mode, motor_state.period);
 //     send_base_ins = motor_mode_data; // send_base_ins ， 最终要发送给电机ic的数据
 //     one_wire_send_enable();
 // }
@@ -304,9 +307,9 @@ void one_wire_send(void)
  */
 void one_wire_set_mode(motor_mode_t mode)
 {
-    fc_effect.base_ins.mode = mode;
+    motor_state.mode = mode;
 #if USER_DEBUG_ENABLE
-    printf("base_ins.mode = %u\n", (u16)fc_effect.base_ins.mode);
+    printf("base_ins.mode = %u\n", (u16)motor_state.mode);
 #endif
 }
 
@@ -317,14 +320,14 @@ void one_wire_set_mode(motor_mode_t mode)
  */
 void one_wire_set_period(u8 p)
 {
-    // if (fc_effect.base_ins.mode == 0x05)
+    // if (motor_state.mode == 0x05)
     // { // 如果是声控模式，直接返回
     //     return;
     // }
-    fc_effect.base_ins.period = p;
+    motor_state.period = p;
 
 #if USER_DEBUG_ENABLE
-    printf("base_ins.period = %d\n", fc_effect.base_ins.period);
+    printf("base_ins.period = %d\n", motor_state.period);
 #endif
 }
 
@@ -334,8 +337,8 @@ void one_wire_set_period(u8 p)
  */
 // void one_wire_set_dir(void)
 // {
-//     printf("base_ins.dir = %d\n", fc_effect.base_ins.dir);
-//     fc_effect.base_ins.dir = !fc_effect.base_ins.dir;
+//     printf("base_ins.dir = %d\n", motor_state.dir);
+//     motor_state.dir = !motor_state.dir;
 // }
 
 /*************************************音乐律动模式**************************************/
@@ -347,7 +350,7 @@ void one_wire_set_period(u8 p)
 // void stepmotor_direction(void)
 // {
 //     // one_wire_set_dir();
-//     fc_effect.base_ins.dir = 1;
+//     motor_state.dir = 1;
 // }
 
 /**
@@ -357,8 +360,8 @@ void one_wire_set_period(u8 p)
 void stepmotor_music_minSpeed(void)
 {
 
-    // fc_effect.base_ins.dir = 0;
-    fc_effect.base_ins.period = 26;
+    // motor_state.dir = 0;
+    motor_state.period = 26;
 }
 
 /**
@@ -367,8 +370,8 @@ void stepmotor_music_minSpeed(void)
  */
 void stepmotor_music_maxSpeed(void)
 {
-    // fc_effect.base_ins.dir = 0;
-    fc_effect.base_ins.period = 8;
+    // motor_state.dir = 0;
+    motor_state.period = 8;
 }
 
 /**
@@ -377,9 +380,9 @@ void stepmotor_music_maxSpeed(void)
  */
 void set_stepmotor_slow(void)
 {
-    if (fc_effect.base_ins.period != 26) {
+    if (motor_state.period != 26) {
         stepmotor_music_minSpeed();
-        motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
+        motor_package_data(motor_state.mode, motor_state.period);
         os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
     }
 }
@@ -390,9 +393,9 @@ void set_stepmotor_slow(void)
  */
 void set_stepmotor_fast(void)
 {
-    if (fc_effect.base_ins.period != 8) {
+    if (motor_state.period != 8) {
         stepmotor_music_maxSpeed();
-        motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
+        motor_package_data(motor_state.mode, motor_state.period);
         os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
     }
 }
@@ -405,7 +408,7 @@ void effect_stepmotor(void)
 {
     static u8 stepmotor_sound_cnt = 0; // 超时计数值
 
-    if (fc_effect.base_ins.mode == MOTOR_MODE_MUSIC_RULATION) {
+    if (motor_state.mode == MOTOR_MODE_MUSIC_RULATION) {
 
         if (get_sound_triggered_by_motor()) {
             set_stepmotor_fast();
@@ -479,146 +482,153 @@ void motor_send_data(void)
     }
 }
 
-// 控制正反转时使用到的状态机
+// ======================================================================
+// 电机模式状态机
+// ----------------------------------------------------------------------
+// 各模式的状态机在"进入模式"时要复位自己的计数器，
+// 这里统一在模式切换时做复位，处理函数里就不用再判断模式了
 enum
 {
-    MOTOR_MODE_FORWARD_REVERSE_BEGIN = 0, // 刚开始进入正反转，先正转
-    MOTOR_MODE_FORWARD_REVERSE_HANDLING,  // 正在处理正反转
+    MOTOR_FR_STATE_BEGIN = 0, // 刚进入正反转，先正转
+    MOTOR_FR_STATE_HANDLING,  // 正在处理正反转
 };
 
+#define MOTOR_FR_TIMEOUT_CNT (10 * 1000 / 10) // 10s，10ms 调用一次
+
+/* 声控模式下，电机快速转动的超时时间（2s，10ms 调用一次） */
+#define MOTOR_MUSIC_TIMEOUT_CNT (2000 / 10)
+
+static u8 motor_fr_state = MOTOR_FR_STATE_BEGIN;
+static u32 motor_fr_time_cnt = 0;
+static u8 motor_music_timeout_cnt = 0;
+static u8 motor_music_is_slowest = 0;
+
 /**
-    电机模式处理，10ms调用一次
-
-    @attention 目前只用在控制电机正反转模式中
-*/
-
-// 电机正反转的处理函数，每10ms调用一次
+ * @brief 电机正反转：正转 10s、反转 10s 循环
+ */
 void motor_forward_reverse_mode_handle(void)
 {
-    static volatile u32 time_cnt = 0; // 计数器
-    // static volatile u8 dir = 0;       // 电机转动方向，0：正转，1：反转
-    static volatile u8 mode_state = MOTOR_MODE_FORWARD_REVERSE_BEGIN;
-    if (fc_effect.base_ins.mode != MOTOR_MODE_FORWARD_REVERSE) {
-        time_cnt = 0;
-        mode_state = MOTOR_MODE_FORWARD_REVERSE_BEGIN;
-        fc_effect.base_ins.dir_in_mode_forward_reverse = 0;
+    if (motor_fr_state == MOTOR_FR_STATE_BEGIN) {
+        // 刚进入正反转模式，先让电机正转
+        motor_state.dir = 0;
+        motor_package_data(MOTOR_MODE_FORWARD, motor_state.period);
+        motor_send_data();
+        motor_fr_state = MOTOR_FR_STATE_HANDLING;
+    }
+
+    motor_fr_time_cnt++;
+    if (motor_fr_time_cnt < MOTOR_FR_TIMEOUT_CNT) {
         return;
     }
 
-    if (mode_state == MOTOR_MODE_FORWARD_REVERSE_BEGIN) {
-        // 刚进入正反转的模式，先让电机正转
+    motor_fr_time_cnt = 0;
+    motor_state.dir = !motor_state.dir;
 
-        motor_package_data(MOTOR_MODE_FORWARD, fc_effect.base_ins.period);
-        motor_send_data();
-
-        fc_effect.base_ins.dir_in_mode_forward_reverse = 0;
-        mode_state = MOTOR_MODE_FORWARD_REVERSE_HANDLING;
-    }
-
-    time_cnt++;
-    if (time_cnt >=
-        (u16)((u32)10 * 1000 / 10)) // 10 * 1000 ms / 10ms(函数调用周期)
-    {
-        time_cnt = 0;
-        fc_effect.base_ins.dir_in_mode_forward_reverse =
-            !fc_effect.base_ins.dir_in_mode_forward_reverse;
-
-        // motor_package_data(dir ? MOTOR_MODE_FORWARD : MOTOR_MODE_REVERSE,
-        //                    fc_effect.base_ins.period);
-        motor_package_data(fc_effect.base_ins.dir_in_mode_forward_reverse
-                               ? MOTOR_MODE_REVERSE
-                               : MOTOR_MODE_FORWARD,
-                           fc_effect.base_ins.period);
-        motor_send_data();
-    }
+    motor_package_data(motor_state.dir ? MOTOR_MODE_REVERSE
+                                       : MOTOR_MODE_FORWARD,
+                       motor_state.period);
+    motor_send_data();
 }
 
-// 声控模式下，电机快速转动的超时时间
-// 由于处理函数是10ms调用一次，这里要除以10
-#define MOTOR_TIMEOUT_CNT_IN_MUSIC_RULATION (2000 / 10)
-// 电机声控模式下，对应的处理函数
-// 目前与 fc_effect.base_ins.period 无关，只与 fc_effect.base_ins.sensitivity 有关
+/**
+ * @brief 电机声控模式：有声控信号时加速，超时后回到最慢
+ *
+ * @note 速度只与 motor_state.sensitivity 有关，与 period 无关
+ */
 void motor_music_rulation_mode_handle(void)
 {
-    static volatile u8 timeout_cnt = 0; // 超时计数器
-    /*
-        是否发送了最小速度
-        （不处于声控模式、检测到了声控信号，都要给这个变量清零）：
-    */
-    static volatile u8 is_send_slowest_speed = 0;
-
-    if (fc_effect.base_ins.mode != MOTOR_MODE_MUSIC_RULATION) {
-        // 不在声控模式，直接返回
-        is_send_slowest_speed = 0;
-        timeout_cnt = 0;
-        return;
-    }
-
     if (sound_triggered_by_motor_get()) {
-
         sound_triggered_by_motor_clear();
 
-        if (is_send_slowest_speed) {
-            /*
-                有声控信号，并且当前速度为最慢
-            */
-            is_send_slowest_speed = 0;
-            motor_package_data(MOTOR_MODE_FORWARD, 8);
+        if (motor_music_is_slowest) {
+            // 当前是最慢速度，收到声控信号后加速
+            motor_music_is_slowest = 0;
+            motor_package_data(MOTOR_MODE_FORWARD, MOTOR_PERIOD_FASTEST);
             os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
         }
 
         // 有声控信号，重置超时时间
-        timeout_cnt = 0;
+        motor_music_timeout_cnt = 0;
     }
 
-    if (timeout_cnt < MOTOR_TIMEOUT_CNT_IN_MUSIC_RULATION) {
-        timeout_cnt++;
-    } else {
-        // 超时，把电机速度设置为最慢
-
-        // 超时之后，只发送一次
-        if (is_send_slowest_speed == 0) {
-            motor_package_data(MOTOR_MODE_FORWARD, 35);
-            os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
-            is_send_slowest_speed = 1;
-        }
+    if (motor_music_timeout_cnt < MOTOR_MUSIC_TIMEOUT_CNT) {
+        motor_music_timeout_cnt++;
+        return;
     }
 
-#if 0
-    // 超时之后，再检测有没有声控信号，否则一旦有声控信号，就会给电机ic发送数据
-    // if (timeout_cnt >= 200 && get_sound_triggered_by_motor())
-    if (timeout_cnt >= 200 && sound_triggered_by_motor_get())
-    {
-#if USER_DEBUG_ENABLE
-        // printf("sound triggered by motor\n");
-#endif
-        sound_triggered_by_motor_clear();
-
-        // 检测到声控信号，把电机速度暂时设置为最快
-        motor_package_data(MOTOR_MODE_FORWARD, 8);
+    // 超时，把电机速度设置为最慢（只发送一次）
+    if (motor_music_is_slowest == 0) {
+        motor_package_data(MOTOR_MODE_FORWARD, MOTOR_PERIOD_SLOWEST);
         os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
+        motor_music_is_slowest = 1;
+    }
+}
 
-        timeout_cnt = 0;
-        is_send_slowest_speed = 0;
+/* 电机模式处理函数表，下标为电机模式 */
+typedef void (*motor_mode_handler_t)(void);
+
+static void motor_mode_none(void)
+{
+}
+
+static const motor_mode_handler_t motor_mode_handler[] = {
+    [MOTOR_MODE_STOP] = motor_mode_none,
+    [MOTOR_MODE_FORWARD] = motor_mode_none,
+    [MOTOR_MODE_REVERSE] = motor_mode_none,
+    [MOTOR_MODE_FORWARD_REVERSE] = motor_forward_reverse_mode_handle,
+    [MOTOR_MODE_MUSIC_RULATION] = motor_music_rulation_mode_handle,
+};
+
+/**
+ * @brief 电机模式状态机，10ms 调用一次
+ */
+void motor_mode_tick(void)
+{
+    static u8 last_mode = 0xFF;
+    motor_mode_handler_t handler;
+
+    if (last_mode != motor_state.mode) {
+        // 模式切换：复位各状态机的计数器
+        last_mode = motor_state.mode;
+        motor_fr_state = MOTOR_FR_STATE_BEGIN;
+        motor_fr_time_cnt = 0;
+        motor_music_timeout_cnt = 0;
+        motor_music_is_slowest = 0;
     }
 
-    // if (timeout_cnt < 100)
-    // 200，10ms调用一次该函数，如果有声控信号，这里会让电机快速转2s
-    if (timeout_cnt < 200)
-    {
-        timeout_cnt++;
+    if (motor_state.mode >= ARRAY_SIZE(motor_mode_handler)) {
+        return;
     }
-    else
-    {
-        // 超时，把电机速度设置为最慢
+    handler = motor_mode_handler[motor_state.mode];
+    if (handler) {
+        handler();
+    }
+}
 
-        // 超时之后，只发送一次
-        if (is_send_slowest_speed == 0)
-        {
-            motor_package_data(MOTOR_MODE_FORWARD, 35);
-            os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
-            is_send_slowest_speed = 1;
-        }
+/**
+ * @brief 按当前状态启动电机（上电、开灯时调用）
+ */
+void motor_start(void)
+{
+    if (motor_state.on_off != DEVICE_ON) {
+        return;
     }
-#endif
+
+    motor_state.mode = motor_state.last_mode;
+    motor_package_data(motor_state.mode, motor_state.period);
+    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
+}
+
+/**
+ * @brief 电机状态恢复默认值
+ */
+void motor_state_set_default(void)
+{
+    memset(&motor_state, 0, sizeof(motor_state));
+    motor_state.on_off = DEVICE_ON;
+    motor_state.mode = MOTOR_MODE_FORWARD;
+    motor_state.last_mode = MOTOR_MODE_FORWARD;
+    motor_state.speed_index = 0;
+    motor_state.period = motor_period[motor_state.speed_index];
+    motor_state.sensitivity = 85;
 }

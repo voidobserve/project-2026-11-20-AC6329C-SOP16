@@ -32,6 +32,7 @@
 #include "gatt_common/le_gatt_common.h"
 #include "ble_multi.h"
 #include "ble_multi_profile.h"
+#include "../../../user_app/protocol/app_protocol.h"
 
 #if CONFIG_APP_MULTI && CONFIG_BT_GATT_SERVER_NUM
 
@@ -207,6 +208,8 @@ static int multi_event_packet_handler(int event, u8 *packet, u16 size, u8 *ext_p
         memcpy(cur_peer_addr_info, &ext_param[7], 7);
         multi_connection_update_enable = 1;
         pair_bond_enalbe = 0;
+        /* 连接建立后由主线程把全部灯的状态上报给 app */
+        os_taskq_post("msg_task", 1, MSG_APP_CONNECTED);
         break;
 
     case GATT_COMM_EVENT_DISCONNECT_COMPLETE:
@@ -422,8 +425,8 @@ static int multi_att_write_callback(hci_con_handle_t connection_handle, uint16_t
     case ATT_CHARACTERISTIC_fff1_01_VALUE_HANDLE:
         log_info("\n-fff1_rx(%d):", buffer_size);
         printf_buf(buffer, buffer_size);
-        extern void parse_led_strip_data(u8 * pBuf, u8 len);
-        parse_led_strip_data(buffer, buffer_size);
+        /* 只做一次拷贝 + 投递给主线程（msg_task），业务处理不放在蓝牙线程里 */
+        app_protocol_from_ble(buffer, buffer_size);
         break;
 
         //>>>>>>>>>>>>>>>>>>>>>>>>>   <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<

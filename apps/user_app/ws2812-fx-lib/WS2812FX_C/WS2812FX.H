@@ -260,5 +260,8 @@ void WS2812FX_setPixelColor_rgbw_with_max_brightness(uint16_t n, uint8_t r, uint
 void WS2812FX_triggered_by_colorful_lights(void);
 void WS2812FX_triggered_by_meteor_lights(void);
 
+/* 10ms 系统时基（由移植层 neo_pixel.c 提供） */
+void run_tick_per_10ms(void);
+
 #endif /* __BSP_WS2812FX_H */
 

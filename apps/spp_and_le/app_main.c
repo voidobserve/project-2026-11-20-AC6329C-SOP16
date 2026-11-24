@@ -31,7 +31,11 @@
 // #include "../../../apps/user_app/rf24g_key/rf24g_key.h"
 #include "../../../apps/user_app/one_wire/one_wire.h"
 #include "../../../apps/user_app/led_strip/led_strip_sys.h"
+#include "../../../apps/user_app/led_strip/led_strip_drive.h"
+#include "../../../apps/user_app/led_strip/led_strip_voice.h"
 #include "../../../apps/user_app/led_strip/led_strand_effect.h"
+#include "../../../apps/user_app/protocol/app_protocol.h"
+#include "../../../apps/user_app/save_flash/save_flash.h"
 #include "../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/ws2812fx_effect.h"
 #include "../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/WS2812FX.h"
 
@@ -81,7 +85,7 @@ const struct task_info task_info_table[] = {
 #endif
 
     {"led_task", 2, 0, 512, 512}, // 灯光
-    {"msg_task", 3, 0, 256, 256}, // 用户消息处理线程
+    {"msg_task", 3, 0, 512, 256}, // 用户消息处理线程（app 指令解析 + 存盘）
     {"motor_task", 3, 0, 128, 128},
     {"usr_ble_task", 3, 0, 128, 128},
     {0, 0},
@@ -350,138 +354,146 @@ __initcall(user_timer_init);
 
 #endif
 
-#include "led_strip_drive.h"
+/* ==========================================================================
+ * 线程与周期任务
+ * ========================================================================== */
 
-void main_while(void)
+/* 10ms 心跳信号量：定时器里只投递信号，重活放到线程里做 */
+static OS_SEM led_tick_sem;
+
+/* 电机线程：10ms 跑一次电机模式状态机（内部有阻塞发送，不能放在定时器里） */
+static void motor_task(void)
 {
-    read_flash_device_status_init();
-    full_color_init();
-
     while (1) {
-        // effect_stepmotor(); // 声控，电机的音乐效果
-        rf24_key_handle();
-
-        save_user_data_time_count_down();
-        save_user_data_handle();
-
-        // 测试主循环执行时间
-        // {
-        //     static u16 cnt = 0;
-        //     cnt++;
-        //     if (cnt >= 100)
-        //     {
-        //         cnt = 0;
-        //         printf("main circle\n"); // 主循环约10ms
-        //     }
-        // }
-
+        motor_mode_tick();
         os_time_dly(1);
     }
 }
 
-// 自定义一个简易的消息控制
-// typedef struct
-// {
-
-//     u8 flag_is_msg_;
-//     // u8 flag_is_
-
-//     void (*)(void);
-// } user_msg_handle_t;
+/* app 通信线程：没有数据时阻塞在信号量上，有数据立即发送 */
+static void ble_notify_task(void)
+{
+    user_ble_notify_obj.param_handle();
+}
 
 /*
-    处理用户消息的线程 user_msg_handle_task
-
-    给该线程发送消息，例如：
-    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
+    用户消息线程（主线程）：
+    处理 app 下发指令、电机单线发送、存盘请求，避免在蓝牙线程里做业务
 */
-void user_msg_handle_task(void)
+static void user_msg_task(void)
 {
-    int msg[32] = {0};
+    int msg[4] = {0};
 
     while (1) {
-#if 1
-        // os_sem_pend(msg, 0); // 一直阻塞等待信号量
-        int ret = os_taskq_pend("msg_task", msg, 1);
-        // printf("recv msg\n");
-        // printf("ret %d\n", ret);
-        if (OS_TASKQ != ret) // 类型不对
-        {
+        int ret = os_taskq_pend("msg_task", msg, 2);
+
+        if (OS_TASKQ != ret || msg[0] != Q_USER) {
             continue;
         }
-
-        if (msg[0] != Q_USER) // 不是用户消息
-        {
-            continue;
-        }
-
-        // 打印接收到的消息
-        // for (u8 i =0; i < ARRAY_SIZE(msg); i++)
-        // {
-        //     printf("msg [%u]: %d\n", (u16)i, msg[i]);
-        // }
 
         switch (msg[1]) {
-        case MSG_SEQUENCER_ONE_WIRE_SEND_INFO:
-            // 使能单线发送
-            {
-                motor_send_data();
-            }
+        case MSG_SEQUENCER_ONE_WIRE_SEND_INFO: // 使能单线发送
+            motor_send_data();
             break;
-        case MSG_USER_SAVE_INFO:
+
+        case MSG_APP_PROTOCOL_RX: // app 下发的一帧数据（指针投递）
+            app_protocol_rx_handle((void *)msg[2]);
+            break;
+
+        case MSG_APP_CONNECTED: // app 连接建立，上报全部状态
+            app_report_all();
+            break;
+
+        case MSG_USER_SAVE_INFO: // 请求存盘（延时合并）
             save_user_data_enable();
             break;
+
+        case MSG_USER_SAVE_WRITE: // 倒计时结束，真正写 flash
+            save_user_data_area3();
+            break;
+
+        default:
+            break;
         }
-#endif
-    } // while (1)
-}
-
-void WS2812_circle_task(void)
-{
-    sound_handle();
-    run_tick_per_10ms();
-    WS2812FX_service();
-}
-
-void motor_task(void)
-{
-    while (1) {
-        motor_forward_reverse_mode_handle();
-        motor_music_rulation_mode_handle();
-        os_time_dly(1);
     }
 }
 
-void ble_notify_task(void)
+/* 灯效线程：声音采集 + 动画计算（任务较重，独立线程运行） */
+static void led_effect_task(void)
 {
     while (1) {
-        user_ble_notify_obj.param_handle();
+        os_sem_pend(&led_tick_sem, 0); // 没有心跳就阻塞，不占 CPU
 
-        /*
-            notify 需要一段时间才能发送，
-            如果直接一次性修改发送，会导致旧数据被覆盖
-        */
-        os_time_dly(1);
-        // wdt_clear();
+        /* 遥控器按键处理放在灯效线程：WS2812 的段参数只允许这一个线程修改 */
+        rf24_key_handle();
+
+        sound_handle();
+
+        /* 统一处理 app / 遥控器的重配请求 */
+        led_apply_now();
+
+        run_tick_per_10ms();
+        WS2812FX_service();
     }
 }
+
+/* 10ms 定时器：只做轻量的事，重活通过信号量/消息交给线程 */
+static void app_tick_10ms(void)
+{
+    if (save_user_data_time_count_down()) {
+        os_taskq_post("msg_task", 1, MSG_USER_SAVE_WRITE);
+    }
+
+    os_sem_post(&led_tick_sem);
+}
+
+/* ==========================================================================
+ * 模块表：新增一个任务只需要在这里加一行
+ * ========================================================================== */
+typedef struct
+{
+    const char *name;   // 线程名
+    void (*task)(void); // 线程入口
+} app_task_item_t;
+
+static const app_task_item_t app_task_table[] = {
+    // 顺序即创建顺序：消息线程必须最先创建，其他线程会给它发消息
+    {"msg_task", user_msg_task},
+    {"usr_ble_task", ble_notify_task},
+    {"motor_task", motor_task},
+    {"led_task", led_effect_task},
+};
 
 void my_main(void)
 {
-    led_gpio_init();  // 七彩灯输出口
-    led_pwm_init();   // 七彩灯输出口对应的pwm
-    mic_gpio_init();  // mic
-    led_state_init(); // 流星灯
-    mcu_com_init();   // 电机一线通信
+    u8 i;
+    u8 need_default_save;
 
-    sys_s_hi_timer_add(NULL, WS2812_circle_task, 10); // 10ms
+    /* 1. 基础外设 */
+    mic_gpio_init(); // mic
+    mcu_com_init();  // 电机一线通信
 
-    task_create(motor_task, NULL, "motor_task");
-    task_create(ble_notify_task, NULL, "usr_ble_task");
-    task_create(user_msg_handle_task, NULL, "msg_task");
-    /*
-        这里要放到最后，防止调用 soft_turn_on_the_light() 给线程发送消息时，
-        接收消息的线程没有创建，导致收不到消息，最后一上电电机会不工作
-    */
-    task_create(main_while, NULL, "led_task");
+    /* 2. 运行时资源：信号量必须在任务和定时器之前创建 */
+    os_sem_create(&led_tick_sem, 0);
+    user_ble_notify_init();
+
+    /* 3. 状态恢复：读 flash（读不到就恢复默认），再初始化灯带 */
+    need_default_save = read_flash_device_status_init();
+    led_strip_init();
+
+    /* 4. 创建线程 */
+    for (i = 0; i < ARRAY_SIZE(app_task_table); i++) {
+        task_create(app_task_table[i].task, NULL, app_task_table[i].name);
+    }
+
+    /* 5. 首次上电（或存储格式变化）时，把默认参数存起来 */
+    if (need_default_save) {
+        os_taskq_post("msg_task", 1, MSG_USER_SAVE_INFO);
+    }
+
+    /* 6. 启动电机 */
+    motor_start();
+
+    /* 7. 10ms 心跳 */
+    sys_s_hi_timer_add(NULL, app_tick_10ms, 10);
 }

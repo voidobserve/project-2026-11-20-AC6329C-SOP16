@@ -909,10 +909,10 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../../../user_app/one_wire/one_wire.h" />
-		<Unit filename="../../../user_app/protocol/dp_data_tran.c">
+		<Unit filename="../../../user_app/protocol/app_protocol.c">
 			<Option compilerVar="CC" />
 		</Unit>
-		<Unit filename="../../../user_app/protocol/dp_data_tran.h" />
+		<Unit filename="../../../user_app/protocol/app_protocol.h" />
 		<Unit filename="../../../user_app/rf24g_key/rf24g_key.c">
 			<Option compilerVar="CC" />
 		</Unit>

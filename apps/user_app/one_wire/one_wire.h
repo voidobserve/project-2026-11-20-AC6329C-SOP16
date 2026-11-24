@@ -3,6 +3,10 @@
 
 #include "system/includes.h"
 
+// 声控模式下电机的两个极端速度值（对应 motor_period[] 的首尾）
+#define MOTOR_PERIOD_FASTEST 8
+#define MOTOR_PERIOD_SLOWEST 35
+
 // 定义与驱动电机ic通信的引脚
 #define MOTOR_DATA_IO_PORT IO_PORTB_06
 
@@ -16,25 +20,14 @@ enum
     MOTOR_MODE_FORWARD_REVERSE,
     // 音乐律动
     MOTOR_MODE_MUSIC_RULATION = 0x05,
+
+    MOTOR_MODE_NUM
 };
 typedef u8 motor_mode_t;
 
-// // 定义电机的速度值索引
-// enum
-// {
-//     MOTOR_SPEED_8 = 0,
-// };
-// typedef u8 motor_speed_t;
-
+/* 电机运行状态（整块存入 flash） */
 typedef struct
 {
-    // 000:回正
-    // 001:区域1摇摆
-    // 010:区域2摇摆
-    // 011:区域1和区域2摇摆
-    // 100:360°正转
-    // 101:音乐律动
-
     /*
         实际测得的模式
         0 -- 停止
@@ -44,25 +37,27 @@ typedef struct
         4 -- 正转
         5 -- 由主控控制的声控模式
     */
-    u8 mode;   // 电机模式
-    u8 period; // 000:  8S; 001:  13S; 010:  18S ;011:  21S ;100:  26S  //转速
-    // u8 dir;         // 1:反转 0:正转  仅音乐律动模式有效
-    // u8 music_mode;  // 音乐律动下的转动模式
-    u8 sensitivity; // 声控模式下，电机的灵敏度
-
+    u8 on_off;      // 电机开关
+    u8 mode;        // 电机模式
+    u8 period;      // 转速值：8/13/18/21/26/35
+    u8 sensitivity; // 声控模式下的灵敏度 0 ~ 100
     /*
-        记录关机前的电机模式，关机后再开机，需要恢复成该模式
-        last_mode 不存放 MOTOR_MODE_STOP 停止模式
+        记录关机前的电机模式，关机后再开机需要恢复成该模式，
+        last_mode 不存放 MOTOR_MODE_STOP
     */
     u8 last_mode;
-    u8 dir_in_mode_forward_reverse; // 正反转模式下，电机当前的旋转方向。0：正转，1：反转
-} base_ins_t;
+    u8 dir;         // 正反转模式下当前方向：0 正转，1 反转
+    u8 speed_index; // 转速值索引（对应 motor_period[]）
+} motor_state_t;
 
+extern motor_state_t motor_state;
 extern u8 motor_period[6];
+
+/* 电机状态恢复默认值 */
+void motor_state_set_default(void);
 
 u8 is_one_wire_send_end(void);
 void one_wire_send_enable(void);
-// void enable_one_wire(void);
 
 void one_wire_set_mode(motor_mode_t mode);
 
@@ -72,6 +67,13 @@ void one_wire_set_period(u8 p);
 void motor_package_data(motor_mode_t mode, u8 speed_val);
 void motor_send_data(void);
 
+/* 10ms 调用一次：按当前模式跑对应的状态机 */
+void motor_mode_tick(void);
+
+/* 按当前状态启动电机（上电、开灯时调用） */
+void motor_start(void);
+
+/* 各模式的状态机 */
 void motor_forward_reverse_mode_handle(void);
 void motor_music_rulation_mode_handle(void);
 

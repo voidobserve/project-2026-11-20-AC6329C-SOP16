@@ -101,28 +101,38 @@ ws218运行
 */
 extern u8 ws2811fx_set_cycle;
 extern unsigned long get_syn_time(void);
-void WS2812FX_service()
+
+/* 有一帧数据等待输出：WS2812FX_show() 只置标志，
+   真正的灯带输出统一在服务函数里做 */
+static uint8_t _show_pending = 0;
+
+void WS2812FX_service(void)
 {
+  uint8_t doShow = _show_pending;   // 有挂起的帧就要输出
+  _show_pending = 0;
+
   if(_running || _triggered || _triggered_by_colorful_lights || _triggered_by_meteor_lights) {
 
     unsigned long now = 0;
 
     now = millis(); // Be aware, millis() rolls over every 49 days
 
-    uint8_t doShow = false;
     for(uint8_t i=0; i < _active_segments_len; i++) {
       if(_active_segments[i] != INACTIVE_SEGMENT) {
-        _seg     = &_segments[_active_segments[i]];
+        uint8_t seg_no = _active_segments[i];
+
+        _seg     = &_segments[seg_no];
         _seg_len = (uint16_t)(_seg->stop - _seg->start + 1);
         _seg_rt  = &_segment_runtimes[i];
         CLR_FRAME_CYCLE;
 
-        // if(now >= _seg_rt->next_time || _triggered || (_triggered_2 && i == 0)) {
-        if(now >= _seg_rt->next_time || 
-          _triggered || 
-          (_triggered_by_colorful_lights && i == 0) ||  // 由七彩灯触发，并且当前灯是七彩灯（目前是第0段）
-          (_triggered_by_meteor_lights && i == 1) // 由流星灯触发，并且当前灯是流星灯（目前是第1段）
-        ) 
+        if(now >= _seg_rt->next_time ||
+          _triggered ||
+          /* 由 RGB 灯声控触发时，只让 RGB 灯的段立即重画 */
+          (_triggered_by_colorful_lights && seg_no < LED_SEG_METEOR) ||
+          /* 由流星灯声控触发时，只让流星灯的段立即重画 */
+          (_triggered_by_meteor_lights && seg_no == LED_SEG_METEOR)
+        )
         {
           SET_FRAME;
           doShow = true;
@@ -133,11 +143,6 @@ void WS2812FX_service()
         }
 
       }
-    }
-    if(doShow) {
-    //  delay(1); // for ESP32 (see https://forums.adafruit.com/viewtopic.php?f=47&t=117327)
-
-      WS2812FX_show();
     }
 
     if (_triggered)
@@ -154,7 +159,10 @@ void WS2812FX_service()
     {
       _triggered_by_meteor_lights = false;
     }
-    
+  }
+
+  if(doShow) {
+    Adafruit_NeoPixel_show();
   }
 }
 
@@ -226,8 +234,10 @@ void WS2812FX_copyPixels(uint16_t dest, uint16_t src, uint16_t count) {
 //}
 
 // overload show() functions so we can use custom show()
+/* 只置"待输出"标志：真正的灯带输出统一在 WS2812FX_service() 里做，
+   这样只有灯效线程会驱动 LEDC，不会出现多线程同时写灯带 */
 void WS2812FX_show(void) {
-  customShow == NULL ? Adafruit_NeoPixel_show() : customShow();
+  _show_pending = 1;
 }
 
 void WS2812FX_start() {
@@ -610,9 +620,11 @@ void WS2812FX_resetSegmentRuntime(uint8_t seg) {
 /*
  * Turns everything off. Doh.
  */
+/* 清空所有像素并立即输出一帧全黑（关灯用，不等服务函数） */
 void WS2812FX_strip_off() {
   Adafruit_NeoPixel_clear();
-  WS2812FX_show();
+  _show_pending = 0;
+  customShow == NULL ? Adafruit_NeoPixel_show() : customShow();
 }
 
 /*

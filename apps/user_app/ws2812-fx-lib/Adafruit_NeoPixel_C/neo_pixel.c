@@ -55,124 +55,65 @@ void ws281x_init()
 
 static volatile u8 buf[SYS_MAX_LED_NUMBER * 3] __attribute((aligned(4))); // 使用中断实现效果时，必须需要全局变量SYS_MAX_LED_NUMBER*3
 
-const u8 meteor_lights_index[12] = {
-    1, 3, 2, 4, 5, 7, 6, 8, 9, 11, 10, 12};
 /**
- * @brief 灯具的驱动集成，包括七彩的驱动，幻彩的驱动
+ * @brief 把逻辑像素缓冲拆成两条灯带的输出数据
  *
- * @param pixels_pattern   颜色
- * @param pattern_size     灯具的长度    fc_effect.led_num * 3 或者 * 4
+ *   逻辑像素 0 ~ 3       -> 4 颗级联 RGB 灯（每颗 3 字节），走 LEDC1
+ *   逻辑像素 4 ~ 15      -> 12 颗单色流星灯（每颗 1 字节），走 LEDC0
+ *
+ * 每颗灯的亮度在这里做一次缩放：动画本身都按"满亮度"运算，
+ * 这样同一套动画函数可以给不同亮度的灯复用，且不影响淡出/呼吸的算法。
+ *
+ * @param pixels_pattern 逻辑像素缓冲（RGBW 4 字节/像素）
+ * @param pattern_size   缓冲大小（字节）
  */
 void ws281x_show(unsigned char *pixels_pattern, unsigned short pattern_size)
 {
-
 #if (LED_STRIP_TYPE == TYPE_Fiber_optic_lights)
+    static u8 rgb_buf[RGB_LIGHT_NUM * RGB_BYTES_PER_LED]
+        __attribute__((aligned(4)));
+    static u8 meteor_buf[METEOR_LED_NUM] __attribute__((aligned(4)));
 
-#if LED_STRIP_RGBW
+    u16 bytes_per_pixel = pattern_size / LED_PIXEL_NUM;
+    const u8 channels[3] = {rOffset, gOffset, bOffset}; // 逻辑通道 R/G/B
+    u8 color[3];
+    u8 bright;
+    u8 i, ch;
+    u8 *p;
 
-    // printf_buf(pixels_pattern,pattern_size);
+    /* 4 颗 RGB 灯 */
+    for (i = 0; i < RGB_LIGHT_NUM; i++) {
+        p = pixels_pattern + (u32)i * bytes_per_pixel;
+        color[0] = p[channels[0]];
+        color[1] = p[channels[1]];
+        color[2] = p[channels[2]];
 
-    // 七彩灯驱动：
-    fc_rgbw_driver(*pixels_pattern,
-                   *(pixels_pattern + 1),
-                   *(pixels_pattern + 2),
-                   *(pixels_pattern + 3));
+        /* 协议里的"纯白光"是只给 W 通道（w=255, rgb=0），
+           RGB 灯珠没有 W 通道，这里映射成白光 */
+        if (color[0] == 0 && color[1] == 0 && color[2] == 0 &&
+            p[wOffset] != 0) {
+            color[0] = color[1] = color[2] = p[wOffset];
+        }
 
-    // 该数据处理是仅有白光的流星使用
-    u16 i = 0;
-    // u16 j = 0;
-    // u16 k = 0;
-    // u8 r, g, b, w;
-    // for( i = 0; i < pattern_size / 4; i++)
-    // {
-    //     // *(buf + i) = *(pixels_pattern + 4 + i * 4);
-    //     buf[i] = *(pixels_pattern + 4 + (i * 4));
-    // }
+        bright = led_rgb_brightness_scale(i);
 
-    /*
-        如果按照原来的顺序存储数据，点亮流星灯的顺序会是：
-        1 - 3 - 2 - 4 - 5 - 7 - 6 - 8 - 9 - 11 - 10 - 12
-        要求的顺序是：
-        1 - 2 - 3 - 4 - 5 - 6 - 7 - 8 - 9 - 10 - 11 - 12
-
-        这里的修改只支持12个灯珠的流星灯
-    */
-    // u16 buf_index = 0;
-    for (i = 0; i < pattern_size / 4; i++)
-    {
-        // if (i <= 12 - 1)
-        // {
-        //     buf_index = meteor_lights_index[i] - 1;
-        // }
-        // else
-        // {
-        //     buf_index = i;
-        // }
-
-        // buf[buf_index] = *(pixels_pattern + 4 + (i * 4));
-        buf[i] = *(pixels_pattern + 4 + (i * 4));
+        /* 按灯珠要求的通道顺序输出 */
+        for (ch = 0; ch < RGB_BYTES_PER_LED; ch++) {
+            rgb_buf[i * RGB_BYTES_PER_LED + ch] =
+                led_dim_byte(color[rgb_light_order[ch]], bright);
+        }
     }
+    led_strip_send_rgb(rgb_buf, RGB_LIGHT_NUM);
 
-    // buf[pattern_size / 4 - 1] = 0xFF;
-    // buf[pattern_size / 4 + 0] = 0xFF;
-
-    // buf[pattern_size / 4 + 1] = 0xFF;
-    // buf[pattern_size / 4 + 2] = 0xFF;
-
-#if 0  // RGBW颜色的流星灯使用：
-    // for(i=0; i< pattern_size/4; i++)
-    // {
-    //   if(j==0){
-
-    //     r = *(buf+i);
-
-    //   }else if(j==1){
-
-    //     g = *(buf+i);
-
-    //   }
-    //   else if(j==2){
-
-    //     b = *(buf+i);
-
-    //   }else if(j==3){
-
-    //     w = *(buf+i);
-
-    //   }
-
-    //   j++;
-
-    //   if(j==4){
-
-    //     j=0;
-
-    //     *(buf + rOffset + (i-3)) = r;
-    //     *(buf + gOffset + (i-3)) = g;
-    //     *(buf + bOffset + (i-3)) = b;
-    //     *(buf + wOffset + (i-3)) = w;
-
-    //   }
-    // }
-#endif // RGBW颜色的流星灯使用：
-
-    // 幻彩灯驱动函数
-    //  流星灯驱动函数：
-    // printf("pattern_size %u\n", (u16)pattern_size);
-    extern void ledc_send_rgbbuf_isr(u8 index, u8 * rgbbuf, u32 buf_len, u16 again_cnt);
-    // ledc_send_rgbbuf_isr(0, buf, pattern_size / 4 - 1, 0); //  有一个灯是七彩灯，不发送它的数据
-    ledc_send_rgbbuf_isr(0, buf, fc_effect.led_num - 1, 0); //  有一个灯是七彩灯，不发送它的数据
-    // ledc_send_rgbbuf_isr(0, buf, pattern_size / 4 + 2, 0);
-
-#else
-
-#endif
-
-#else if (LED_STRIP_TYPE == TYPE_Fiber_optic_lights)
-
+    /* 12 颗流星灯（单色灯，动画按白色驱动，取 W 通道） */
+    bright = led_meteor_brightness_scale();
+    for (i = 0; i < METEOR_LED_NUM; i++) {
+        p = pixels_pattern + (u32)(METEOR_PIXEL_FIRST + i) * bytes_per_pixel;
+        meteor_buf[i] = led_dim_byte(p[wOffset], bright);
+    }
+    led_strip_send_meteor(meteor_buf, METEOR_LED_NUM);
 #endif
 }
-
 // 周期10ms
 unsigned long HAL_GetTick(void)
 {

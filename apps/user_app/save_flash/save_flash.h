@@ -2,14 +2,15 @@
 #ifndef __SAVE_FLASH_H__
 #define __SAVE_FLASH_H__
 
-#include "led_strand_effect.h"
-#include "led_strip_drive.h"
+#include "led_strip_sys.h"
+#include "one_wire.h"
 
 #pragma pack(1)
 typedef struct
 {
-    unsigned char header; // 头部
-    fc_effect_t fc_save;
+    u8 header; // 头部（存储格式版本）
+    led_state_t led;
+    motor_state_t motor;
 } save_flash_t;
 
 #pragma pack()
@@ -17,12 +18,11 @@ typedef struct
 // 需要保存数据时，延时保存的时间：（单位：ms）
 #define DELAY_SAVE_FLASH_TIMES ((u16)3000)
 
-void read_flash_device_status_init(void);
+u8 read_flash_device_status_init(void); // 返回 1 表示用了默认参数，需要存盘
 void save_user_data_area3(void);
 
 void save_user_data_enable(void);
 
-void save_user_data_time_count_down(void);
-void save_user_data_handle(void);
+u8 save_user_data_time_count_down(void); // 返回 1 表示倒计时结束，需要写 flash
 
 #endif

@@ -29,7 +29,7 @@ u8 ws2811fx_set_cycle; // 1：效果跑完一轮
 uint16_t WS2812FX_mode_comet_1(void)
 {
 #if 1
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1))
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1))
     // {
     //     return (_seg->speed);
     // }
@@ -68,8 +68,8 @@ uint16_t WS2812FX_mode_comet_1(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt;
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt;
     }
 
     return (_seg->speed);
@@ -118,8 +118,8 @@ uint16_t WS2812FX_mode_comet_1_with_max_brightness(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt;
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt;
     }
 
     return (_seg->speed);
@@ -133,10 +133,10 @@ uint16_t WS2812FX_mode_comet_1_with_max_brightness(void)
 uint16_t WS2812FX_mode_comet_2(void)
 {
     // 计时中，模式循环完成
-    // printf("\n fc_effect.mode_cycle=%d",fc_effect.mode_cycle);
-    // printf("\n fc_effect.period_cnt=%d",fc_effect.period_cnt);
+    // printf("\n led_state.meteor.mode_cycle=%d",led_state.meteor.mode_cycle);
+    // printf("\n led_state.meteor.period_cnt=%d",led_state.meteor.period_cnt);
 
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 2)) // 计时ms,运行时的计数器    //1:模式完成一个循环。0：正在跑，和meteor_period搭配用
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 2)) // 计时ms,运行时的计数器    //1:模式完成一个循环。0：正在跑，和meteor_period搭配用
     // {
     //     return (_seg->speed); // 步数，进度
     // }
@@ -179,8 +179,8 @@ uint16_t WS2812FX_mode_comet_2(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle += 1; // 完成一个循环
-        return fc_effect.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle += 1; // 完成一个循环
+        return led_state.meteor.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回流星速度
 }
@@ -193,10 +193,10 @@ uint16_t WS2812FX_mode_comet_2(void)
 uint16_t WS2812FX_mode_comet_2_with_max_brightness(void)
 {
     // 计时中，模式循环完成
-    // printf("\n fc_effect.mode_cycle=%d",fc_effect.mode_cycle);
-    // printf("\n fc_effect.period_cnt=%d",fc_effect.period_cnt);
+    // printf("\n led_state.meteor.mode_cycle=%d",led_state.meteor.mode_cycle);
+    // printf("\n led_state.meteor.period_cnt=%d",led_state.meteor.period_cnt);
 
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 2)) // 计时ms,运行时的计数器    //1:模式完成一个循环。0：正在跑，和meteor_period搭配用
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 2)) // 计时ms,运行时的计数器    //1:模式完成一个循环。0：正在跑，和meteor_period搭配用
     // {
     //     return (_seg->speed); // 步数，进度
     // }
@@ -239,8 +239,8 @@ uint16_t WS2812FX_mode_comet_2_with_max_brightness(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle += 1; // 完成一个循环
-        return fc_effect.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle += 1; // 完成一个循环
+        return led_state.meteor.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回流星速度
 }
@@ -257,7 +257,7 @@ uint16_t WS2812FX_mode_comet_3(void)
 {
 
     uint8_t offset = 3;
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
 
     //     return (20); // 定频闪烁
@@ -336,8 +336,8 @@ uint16_t WS2812FX_mode_comet_3(void)
         if (_seg_rt->counter_mode_step == 0) // 完成一段灯的效果或者是完成一个效果周期
         {
             SET_CYCLE;
-            // fc_effect.mode_cycle = 1;
-            return fc_effect.period_cnt; // 控制动画与动画之间的时间间隔（一轮动画之间的时间间隔）
+            // led_state.meteor.mode_cycle = 1;
+            return led_state.meteor.period_cnt; // 控制动画与动画之间的时间间隔（一轮动画之间的时间间隔）
         }
     }
 
@@ -352,7 +352,7 @@ uint16_t WS2812FX_mode_comet_3(void)
 uint16_t WS2812FX_mode_comet_3_with_max_brightness(void)
 {
     uint8_t offset = 3;
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
 
     //     return (20); // 定频闪烁
@@ -431,8 +431,8 @@ uint16_t WS2812FX_mode_comet_3_with_max_brightness(void)
         if (_seg_rt->counter_mode_step == 0) // 完成一段灯的效果或者是完成一个效果周期
         {
             SET_CYCLE;
-            // fc_effect.mode_cycle = 1;
-            return fc_effect.period_cnt; // 控制动画与动画之间的时间间隔（一轮动画之间的时间间隔）
+            // led_state.meteor.mode_cycle = 1;
+            return led_state.meteor.period_cnt; // 控制动画与动画之间的时间间隔（一轮动画之间的时间间隔）
         }
     }
 
@@ -448,7 +448,7 @@ uint16_t WS2812FX_mode_comet_3_with_max_brightness(void)
 
 uint16_t meteor_effect_G(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -486,9 +486,9 @@ uint16_t meteor_effect_G(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
+        // led_state.meteor.mode_cycle = 1;
         Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回计数器结果
 }
@@ -501,7 +501,7 @@ uint16_t meteor_effect_G(void)
 
 uint16_t meteor_effect_G_with_max_brightness(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -539,9 +539,9 @@ uint16_t meteor_effect_G_with_max_brightness(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
+        // led_state.meteor.mode_cycle = 1;
         Adafruit_NeoPixel_fill_with_max_brightness(BLACK, _seg->start, _seg_len);
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回计数器结果
 }
@@ -554,7 +554,7 @@ uint16_t meteor_effect_G_with_max_brightness(void)
 uint16_t meteor_effect_H(void)
 {
     uint8_t offset = 5;
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -604,9 +604,9 @@ uint16_t meteor_effect_H(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
+        // led_state.meteor.mode_cycle = 1;
         Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
 
     return (_seg->speed); // 返回计数器结果
@@ -620,7 +620,7 @@ uint16_t meteor_effect_H(void)
 uint16_t meteor_effect_H_with_max_brightness(void)
 {
     // uint8_t offset = 5;
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -670,9 +670,9 @@ uint16_t meteor_effect_H_with_max_brightness(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
+        // led_state.meteor.mode_cycle = 1;
         Adafruit_NeoPixel_fill_with_max_brightness(BLACK, _seg->start, _seg_len);
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
 
     return (_seg->speed); // 返回计数器结果
@@ -685,7 +685,7 @@ uint16_t meteor_effect_H_with_max_brightness(void)
  */
 uint16_t WS2812FX_mode_comet_4(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -728,8 +728,8 @@ uint16_t WS2812FX_mode_comet_4(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回计数器结果
 }
@@ -741,7 +741,7 @@ uint16_t WS2812FX_mode_comet_4(void)
  */
 uint16_t WS2812FX_mode_comet_4_with_max_brightness(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -785,8 +785,8 @@ uint16_t WS2812FX_mode_comet_4_with_max_brightness(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回计数器结果
 }
@@ -798,7 +798,7 @@ uint16_t WS2812FX_mode_comet_4_with_max_brightness(void)
  */
 uint16_t WS2812FX_mode_comet_5(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -829,8 +829,8 @@ uint16_t WS2812FX_mode_comet_5(void)
     {
         SET_CYCLE;
         Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len); // 全段填黑色，灭灯
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回计数器结果
 }
@@ -842,7 +842,7 @@ uint16_t WS2812FX_mode_comet_5(void)
  */
 uint16_t WS2812FX_mode_comet_5_with_max_brightness(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -874,8 +874,8 @@ uint16_t WS2812FX_mode_comet_5_with_max_brightness(void)
         SET_CYCLE;
         Adafruit_NeoPixel_fill_with_max_brightness(BLACK, _seg->start, _seg_len); // 全段填黑色，灭灯
 
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回计数器结果
 }
@@ -887,7 +887,7 @@ uint16_t WS2812FX_mode_comet_5_with_max_brightness(void)
  */
 uint16_t fc_double_meteor(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -973,9 +973,9 @@ uint16_t fc_double_meteor(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle == 1;
+        // led_state.meteor.mode_cycle == 1;
         // Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);   //全段填黑色，灭灯
-        return fc_effect.period_cnt;
+        return led_state.meteor.period_cnt;
     }
     return (_seg->speed); // 返回速度
 }
@@ -986,7 +986,7 @@ uint16_t fc_double_meteor(void)
 */
 uint16_t fc_double_meteor_with_max_brightness(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -1072,10 +1072,10 @@ uint16_t fc_double_meteor_with_max_brightness(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle == 1;
+        // led_state.meteor.mode_cycle == 1;
         // Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);   //全段填黑色，灭灯
 
-        return fc_effect.period_cnt;
+        return led_state.meteor.period_cnt;
     }
     return (_seg->speed); // 返回速度
 }
@@ -1087,7 +1087,7 @@ uint16_t fc_double_meteor_with_max_brightness(void)
  */
 uint16_t WS2812FX_mode_comet_6(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -1122,8 +1122,8 @@ uint16_t WS2812FX_mode_comet_6(void)
     {
         Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len); // 全段填黑色，灭灯
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
     }
     return (_seg->speed); // 返回速度 （函数执行的定时时间）
 }
@@ -1135,7 +1135,7 @@ uint16_t WS2812FX_mode_comet_6(void)
  */
 uint16_t WS2812FX_mode_comet_6_with_max_brightness(void)
 {
-    // if ((get_effect_p() == 1) && (fc_effect.mode_cycle == 1)) // 计时中 && 完成一个循环
+    // if ((get_effect_p() == 1) && (led_state.meteor.mode_cycle == 1)) // 计时中 && 完成一个循环
     // {
     //     return (_seg->speed);
     // }
@@ -1171,8 +1171,8 @@ uint16_t WS2812FX_mode_comet_6_with_max_brightness(void)
     {
         Adafruit_NeoPixel_fill_with_max_brightness(BLACK, _seg->start, _seg_len); // 全段填黑色，灭灯
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
     }
 
     return (_seg->speed); // 返回速度 （函数执行的定时时间）
@@ -1189,7 +1189,7 @@ u16 meteor_lights_chase_with_max_brightness(void)
 
     Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len); // 全段填黑色，灭灯
 
-    // meteor_animation_step = _seg_len + fc_effect.meteor_tail_len; //
+    // meteor_animation_step = _seg_len + led_state.meteor.tail_len; //
     meteor_animation_step = _seg_len + 6 + 8; // 动画长度：+第一段流星灯尾焰长度（6）+第二段流星灯+尾焰长度（6）
     /*
         外部传入的speed在30~330，这里将样机的3s动画时间分成330份，再根据传入的speed细分动画时间
@@ -1200,7 +1200,7 @@ u16 meteor_lights_chase_with_max_brightness(void)
     // 根据尾焰长度，自动划分亮度等级：
     for (u8 i = 0; i < ARRAY_SIZE(brightness_levels_buff); i++)
     {
-        // brightness_levels_buff[i] = 255 - ((u32)i * 255 / fc_effect.meteor_tail_len);
+        // brightness_levels_buff[i] = 255 - ((u32)i * 255 / led_state.meteor.tail_len);
         brightness_levels_buff[i] = 255 - ((u32)i * 255 / 6);
     }
 
@@ -1209,7 +1209,7 @@ u16 meteor_lights_chase_with_max_brightness(void)
         // 要用带符号的数据类型，可能会计算出负数 (begin_index 和 cur_index 都需要是带符号的)
         int32_t begin_index = _seg->stop - _seg_rt->counter_mode_step; // 当前流星灯的头部
         int32_t cur_index = begin_index;                               // 当前要绘制的流星灯索引
-        // for (u8 i = 0; i < fc_effect.meteor_tail_len; i++)             // 根据流星灯尾焰长度进行绘制
+        // for (u8 i = 0; i < led_state.meteor.tail_len; i++)             // 根据流星灯尾焰长度进行绘制
         for (u8 i = 0; i < 6; i++) // 根据流星灯尾焰长度进行绘制
         {
             if (cur_index <= (int32_t)_seg->stop)
@@ -1253,7 +1253,7 @@ u16 meteor_lights_chase_with_max_brightness(void)
     {
         u16 begin_index = _seg->start + _seg_rt->counter_mode_step; // 当前流星灯的头部
         u16 cur_index = begin_index;                                // 当前要绘制的流星灯索引
-        // for (u8 i = 0; i < fc_effect.meteor_tail_len; i++)          // 根据流星灯尾焰长度进行绘制
+        // for (u8 i = 0; i < led_state.meteor.tail_len; i++)          // 根据流星灯尾焰长度进行绘制
         for (u8 i = 0; i < 6; i++) // 根据流星灯尾焰长度进行绘制
         {
             if (cur_index > _seg->start)
@@ -1298,7 +1298,7 @@ u16 meteor_lights_chase_with_max_brightness(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        return fc_effect.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
+        return led_state.meteor.period_cnt; // 返回周期值，控制一轮动画之间的时间间隔
     }
 
     return return_value;
@@ -1337,7 +1337,7 @@ u16 meteor_lights_stack_flow_with_max_brightness(void)
         Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len); // 全段填黑色，灭灯
 
         // 客户给的样机中，堆积流水没有时间间隔
-        // return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        // return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
 
     return (_seg->speed); // 返回计数器结果
@@ -1380,7 +1380,7 @@ u16 meteor_lights_stack_flow_plus_reverse_with_max_brightness(void)
         _seg_rt->aux_param = !_seg_rt->aux_param;
 
         // 客户给的样机中，堆积流水没有时间间隔
-        // return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        // return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
     }
 
     return (_seg->speed); // 返回计数器结果
@@ -1444,8 +1444,8 @@ u16 meteor_lights_single_flow_and_stack_with_max_brightness(void)
     if (_seg_rt->counter_mode_step == 0)
     {
         SET_CYCLE;
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt; // 控制一轮动画之间的时间间隔
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt; // 控制一轮动画之间的时间间隔
 
         // return 1000;
     }
@@ -1511,8 +1511,8 @@ u16 meteor_lights_half_flow_with_max_brightness(void)
         SET_CYCLE;
         _seg_rt->aux_param = !_seg_rt->aux_param;
 
-        // fc_effect.mode_cycle = 1;
-        return fc_effect.period_cnt;
+        // led_state.meteor.mode_cycle = 1;
+        return led_state.meteor.period_cnt;
         // return 1000;
     }
 
@@ -2269,9 +2269,7 @@ uint16_t power_on_effect(void)
     _seg_rt->aux_param++;
     if (_seg_rt->aux_param > 6)
     {
-        extern void read_flash_device_status_init(void);
-        read_flash_device_status_init();
-        set_fc_effect();
+        led_effect_apply();
     }
     return (500);
 }
@@ -2327,9 +2325,7 @@ uint16_t white_tips(void)
     _seg_rt->aux_param++;
     if (_seg_rt->aux_param > 3)
     {
-        extern void read_flash_device_status_init(void);
-        read_flash_device_status_init();
-        set_fc_effect();
+        led_effect_apply();
     }
     return (100);
 }
@@ -3367,7 +3363,7 @@ uint16_t WS2812FX_mode_breath(void)
         SET_CYCLE;
         ws2811fx_set_cycle = 1;
     }
-    return (fc_effect.dream_scene.speed / 50 * 10 + fc_effect.dream_scene.speed % 50); // 原来的速度对遥控调速变化太大了
+    return (_seg->speed / 50 * 10 + _seg->speed % 50); // 原来的速度对遥控调速变化太大了
 }
 
 /*
@@ -3581,8 +3577,8 @@ uint16_t WS2812FX_mutil_c_gradual(void)
         SET_CYCLE;
     }
     // return (_seg->speed / 5);
-    // return (fc_effect.dream_scene.speed / 5);
-    return (fc_effect.dream_scene.speed / 10);
+    // return (_seg->speed / 5);
+    return (_seg->speed / 10);
 }
 
 // w通道呼吸
@@ -3608,7 +3604,7 @@ uint16_t breath_w(void)
         SET_CYCLE;
         ws2811fx_set_cycle = 1;
     }
-    return (fc_effect.dream_scene.speed / 50 * 10 + fc_effect.dream_scene.speed % 50); // 原来的速度对遥控调速变化太大了
+    return (_seg->speed / 50 * 10 + _seg->speed % 50); // 原来的速度对遥控调速变化太大了
 }
 
 // 支持多颜色频闪
@@ -3851,7 +3847,7 @@ u16 colorful_lights_sound_twinkle_max_brightness(void)
  */
 u16 colorful_lights_static(void)
 {
-    u8 brightness = fc_effect.b;
+    u8 brightness = LED_FULL_BRIGHTNESS;
     u32 color = WS2812FX_color_blend(BLACK, _seg->colors[0], (u8)brightness); // 得到对应亮度的RGB颜色
     Adafruit_NeoPixel_fill(color, _seg->start, _seg_len);
     SET_CYCLE;
@@ -3878,7 +3874,7 @@ u16 colorful_lights_flash(void)
 
     if (_seg_rt->aux_param == 0)
     {
-        u32 color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->counter_mode_step], (u8)fc_effect.b);
+        u32 color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->counter_mode_step], (u8)LED_FULL_BRIGHTNESS);
         Adafruit_NeoPixel_fill(color, _seg->start, _seg_len);
         _seg_rt->counter_mode_step++;
         _seg_rt->counter_mode_step %= _seg->c_n;
@@ -3894,7 +3890,7 @@ u16 colorful_lights_flash(void)
     // last_sys_time = sys_time_get();
 
     // return _seg->speed / 2; // 一半的时间点亮，一半的时间熄灭
-    return fc_effect.dream_scene.speed / 2; // 一半的时间点亮，一半的时间熄灭
+    return _seg->speed / 2; // 一半的时间点亮，一半的时间熄灭
 }
 
 /**
@@ -3906,7 +3902,7 @@ u16 colorful_lights_jump(void)
     // static u32 last_sys_time = 0;
     // extern u32 sys_time_get(void);
 
-    u32 color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->counter_mode_step], (u8)fc_effect.b);
+    u32 color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->counter_mode_step], (u8)LED_FULL_BRIGHTNESS);
     Adafruit_NeoPixel_fill(color, _seg->start, _seg_len);
     _seg_rt->counter_mode_step++;
     _seg_rt->counter_mode_step %= _seg->c_n;
@@ -3918,7 +3914,7 @@ u16 colorful_lights_jump(void)
     }
 
     // return _seg->speed;
-    return fc_effect.dream_scene.speed;
+    return _seg->speed;
 }
 
 /**
@@ -3956,10 +3952,10 @@ u16 colorful_lights_gradual(void)
         步长 == 512 * 10ms / 速度值
     */
     // u16 step = 0; // 步长
-    // step = ((u16)fc_effect.b * 2 - 1) * 10 / _seg->speed;
+    // step = ((u16)LED_FULL_BRIGHTNESS * 2 - 1) * 10 / _seg->speed;
 
     u32 step = 0; // 步长（放大了1000倍）
-    step = ((u32)fc_effect.b * 2 - 1) * 10 * 1000 / _seg->speed;
+    step = ((u32)LED_FULL_BRIGHTNESS * 2 - 1) * 10 * 1000 / _seg->speed;
 
     if (0 == _seg_rt->counter_mode_step &&
         0 == _seg_rt->aux_param &&
@@ -3971,16 +3967,16 @@ u16 colorful_lights_gradual(void)
        // cur_colors = _seg->colors[_seg_rt->aux_param];
        // dest_colors = _seg->colors[_seg_rt->aux_param + 1];
 
-        // cur_colors = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)fc_effect.b);
-        // dest_colors = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param + 1], (u8)fc_effect.b);
+        // cur_colors = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
+        // dest_colors = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param + 1], (u8)LED_FULL_BRIGHTNESS);
 #endif // 旧版的、由外部传入的颜色来作为渐变的颜色
 
         // 生成指定颜色
         cur_colors = WS2812FX_color_wheel(_seg_rt->aux_param);
         dest_colors = WS2812FX_color_wheel(_seg_rt->aux_param + 1);
         // 生成指定亮度的颜色：
-        cur_colors = WS2812FX_color_blend(BLACK, cur_colors, (u8)fc_effect.b);
-        dest_colors = WS2812FX_color_blend(BLACK, dest_colors, (u8)fc_effect.b);
+        cur_colors = WS2812FX_color_blend(BLACK, cur_colors, (u8)LED_FULL_BRIGHTNESS);
+        dest_colors = WS2812FX_color_blend(BLACK, dest_colors, (u8)LED_FULL_BRIGHTNESS);
 
         temp_step = 0;
         // printf("circle begin\n");
@@ -3995,9 +3991,9 @@ u16 colorful_lights_gradual(void)
     //     brightness = 511 - brightness; // lum = 0 -> 255 -> 0
     // }
     // 没有固定最大亮度的渐变：
-    if (brightness > (u16)fc_effect.b)
+    if (brightness > (u16)LED_FULL_BRIGHTNESS)
     {
-        brightness = ((u16)fc_effect.b * 2 - 1) - brightness; // lum = 0 -> fc_effect.b -> 0 (这里计算有可能溢出) 
+        brightness = ((u16)LED_FULL_BRIGHTNESS * 2 - 1) - brightness; // lum = 0 -> LED_FULL_BRIGHTNESS -> 0 (这里计算有可能溢出) 
     }
 
     uint32_t color = WS2812FX_color_blend(cur_colors, dest_colors, (u8)brightness);
@@ -4019,7 +4015,7 @@ u16 colorful_lights_gradual(void)
     }
 
     // if (_seg_rt->counter_mode_step > 255)
-    if (_seg_rt->counter_mode_step > fc_effect.b)
+    if (_seg_rt->counter_mode_step > LED_FULL_BRIGHTNESS)
     {
         _seg_rt->counter_mode_step = 0;
         temp_step = 0;
@@ -4032,16 +4028,16 @@ u16 colorful_lights_gradual(void)
         }
 
         // cur_colors = _seg->colors[_seg_rt->aux_param]; // 当前颜色
-        cur_colors = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)fc_effect.b); // 当前颜色
+        cur_colors = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS); // 当前颜色
         if (_seg_rt->aux_param == _seg->c_n - 1)
         {
             // dest_colors = _seg->colors[0];
-            dest_colors = WS2812FX_color_blend(BLACK, _seg->colors[0], (u8)fc_effect.b);
+            dest_colors = WS2812FX_color_blend(BLACK, _seg->colors[0], (u8)LED_FULL_BRIGHTNESS);
         }
         else
         {
             // dest_colors = _seg->colors[_seg_rt->aux_param + 1]; // 目标颜色
-            dest_colors = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param + 1], (u8)fc_effect.b);
+            dest_colors = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param + 1], (u8)LED_FULL_BRIGHTNESS);
         }
 #endif // 旧版的、由外部传入的颜色来作为渐变的颜色
 
@@ -4054,8 +4050,8 @@ u16 colorful_lights_gradual(void)
         cur_colors = WS2812FX_color_wheel(_seg_rt->aux_param);
         dest_colors = WS2812FX_color_wheel(_seg_rt->aux_param + 1);
         // 生成指定亮度的颜色：
-        cur_colors = WS2812FX_color_blend(BLACK, cur_colors, (u8)fc_effect.b);
-        dest_colors = WS2812FX_color_blend(BLACK, dest_colors, (u8)fc_effect.b);
+        cur_colors = WS2812FX_color_blend(BLACK, cur_colors, (u8)LED_FULL_BRIGHTNESS);
+        dest_colors = WS2812FX_color_blend(BLACK, dest_colors, (u8)LED_FULL_BRIGHTNESS);
 
         SET_CYCLE;
 
@@ -4074,7 +4070,7 @@ u16 colorful_lights_gradual(void)
     static u32 cur_colors = BLACK;
     static u32 dest_colors = BLACK; // 目标颜色
 
-    u16 brightness = fc_effect.b;
+    u16 brightness = LED_FULL_BRIGHTNESS;
 
     // 生成对应的颜色：
     cur_colors = WS2812FX_color_wheel(_seg_rt->counter_mode_step % 256);
@@ -4099,7 +4095,7 @@ u16 colorful_lights_gradual(void)
     // printf("_seg->speed %u\n", (u16)_seg->speed);
 
     // return ((u32)_seg->speed * 2 / 128); // 控制 变化的速度
-    return ((u32)fc_effect.dream_scene.speed * 2 / 128); // 控制 变化的速度
+    return ((u32)_seg->speed * 2 / 128); // 控制 变化的速度
 
 #endif
 
@@ -4143,9 +4139,9 @@ u16 colorful_lights_gradual(void)
         SET_CYCLE;
     }
     // return (_seg->speed / 5);
-    // return (fc_effect.dream_scene.speed / 5);
-    // return (fc_effect.dream_scene.speed / 10);
-    return (fc_effect.dream_scene.speed / 100); // fc_effect.dream_scene.speed范围在 200 ~ 5000 时，用这个计算速度
+    // return (_seg->speed / 5);
+    // return (_seg->speed / 10);
+    return (_seg->speed / 100); // _seg->speed范围在 200 ~ 5000 时，用这个计算速度
 }
 
 /**
@@ -4191,9 +4187,9 @@ u16 colorful_lights_breathing(void)
     static volatile u32 temp_step = 0;  // 累计放大了1000倍的步长，超过1000后，才执行动画的下一步骤
     static volatile u16 brightness = 0; // 亮度值
     u32 step = 0;                       // 步长（放大了1000倍）
-    // step = ((u32)fc_effect.b + 1) * 10 * 1000 / _seg->speed;
-    step = ((u32)fc_effect.b + 1) * 10 * 1000 / fc_effect.dream_scene.speed;
-    // step = ((u32)fc_effect.b - 1) * 10 * 10000 / _seg->speed; // （放大了10000倍）
+    // step = ((u32)LED_FULL_BRIGHTNESS + 1) * 10 * 1000 / _seg->speed;
+    step = ((u32)LED_FULL_BRIGHTNESS + 1) * 10 * 1000 / _seg->speed;
+    // step = ((u32)LED_FULL_BRIGHTNESS - 1) * 10 * 10000 / _seg->speed; // （放大了10000倍）
 
     if (0 == _seg_rt->counter_mode_step &&
         0 == _seg_rt->aux_param &&
@@ -4204,7 +4200,7 @@ u16 colorful_lights_breathing(void)
             当前颜色为黑色，向目标颜色渐变（看起来像呼吸渐亮）
         */
         dest_color = _seg->colors[_seg_rt->aux_param];
-        // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)fc_effect.b);
+        // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
         brightness = 0;
         temp_step = 0;
         // Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
@@ -4236,16 +4232,16 @@ u16 colorful_lights_breathing(void)
             }
 
             brightness = _seg_rt->counter_mode_step;
-            if (brightness > (u16)fc_effect.b)
+            if (brightness > (u16)LED_FULL_BRIGHTNESS)
             {
-                brightness = ((u16)fc_effect.b * 2) - brightness;
+                brightness = ((u16)LED_FULL_BRIGHTNESS * 2) - brightness;
             }
 
             /*
-                0 -> fc_effect.b，共 fc_effect.b 个步骤，灯光渐亮
-                fc_effect.b -> 0，共 fc_effect.b 个步骤，灯光渐暗
+                0 -> LED_FULL_BRIGHTNESS，共 LED_FULL_BRIGHTNESS 个步骤，灯光渐亮
+                LED_FULL_BRIGHTNESS -> 0，共 LED_FULL_BRIGHTNESS 个步骤，灯光渐暗
             */
-            if (_seg_rt->counter_mode_step >= ((u32)fc_effect.b * 2))
+            if (_seg_rt->counter_mode_step >= ((u32)LED_FULL_BRIGHTNESS * 2))
             {
                 _seg_rt->counter_mode_step = 0;
                 temp_step = 0;
@@ -4259,7 +4255,7 @@ u16 colorful_lights_breathing(void)
 
                 dest_color = _seg->colors[_seg_rt->aux_param];
                 // Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len); // 防止动画最后没有熄灭灯光
-                // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)fc_effect.b);
+                // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
 
                 // printf("__LINE__ %d\n", __LINE__);
                 SET_CYCLE;
@@ -4385,7 +4381,7 @@ u16 colorful_lights_auto(void)
     {
         if (_seg_rt->aux_param == 0)
         {
-            u32 color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->counter_mode_step], (u8)fc_effect.b);
+            u32 color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->counter_mode_step], (u8)LED_FULL_BRIGHTNESS);
             Adafruit_NeoPixel_fill(color, _seg->start, _seg_len);
             _seg_rt->counter_mode_step++;
             _seg_rt->counter_mode_step %= _seg->c_n;
@@ -4404,11 +4400,11 @@ u16 colorful_lights_auto(void)
         _seg_rt->aux_param = !_seg_rt->aux_param;
 
         // return _seg->speed / 2; // 一半的时间点亮，一半的时间熄灭
-        return fc_effect.dream_scene.speed / 2; // 一半的时间点亮，一半的时间熄灭
+        return _seg->speed / 2; // 一半的时间点亮，一半的时间熄灭
     }
     else if (COLORFUL_LIGHTS_JUMP_BEGIN == _seg_rt->aux_param3)
     { // 跳变模式
-        u32 color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->counter_mode_step], (u8)fc_effect.b);
+        u32 color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->counter_mode_step], (u8)LED_FULL_BRIGHTNESS);
         Adafruit_NeoPixel_fill(color, _seg->start, _seg_len);
         _seg_rt->counter_mode_step++;
         _seg_rt->counter_mode_step %= _seg->c_n;
@@ -4420,7 +4416,7 @@ u16 colorful_lights_auto(void)
         }
 
         // return _seg->speed;
-        return fc_effect.dream_scene.speed;
+        return _seg->speed;
     }
     else if (COLORFUL_LIGHTS_GRADUAL_BEGIN == _seg_rt->aux_param3)
     { // 渐变模式
@@ -4428,7 +4424,7 @@ u16 colorful_lights_auto(void)
         u32 cur_colors = BLACK;
         u32 dest_colors = BLACK; // 目标颜色
 
-        u16 brightness = fc_effect.b;
+        u16 brightness = LED_FULL_BRIGHTNESS;
 
         // 生成对应的颜色：
         cur_colors = WS2812FX_color_wheel(_seg_rt->counter_mode_step % 256);
@@ -4448,7 +4444,7 @@ u16 colorful_lights_auto(void)
             _seg_rt->aux_param3 = COLORFUL_LIGHTS_GRADUAL_END;
         } 
 
-        return ((u32)fc_effect.dream_scene.speed * 8 / 128); // 控制 变化的速度
+        return ((u32)_seg->speed * 8 / 128); // 控制 变化的速度
 #endif
 
         static uint8_t index;
@@ -4501,8 +4497,8 @@ u16 colorful_lights_auto(void)
             SET_CYCLE;
         }
         // return (_seg->speed / 5);
-        // return (fc_effect.dream_scene.speed / 5);
-        return (fc_effect.dream_scene.speed / 10);
+        // return (_seg->speed / 5);
+        return (_seg->speed / 10);
     }
     else if (COLORFUL_LIGHTS_BREATHING_BEGIN == _seg_rt->aux_param3)
     {
@@ -4539,9 +4535,9 @@ u16 colorful_lights_auto(void)
         static volatile u32 temp_step = 0;  // 累计放大了1000倍的步长，超过1000后，才执行动画的下一步骤
         static volatile u16 brightness = 0; // 亮度值
         u32 step = 0;                       // 步长（放大了1000倍）
-        // step = ((u32)fc_effect.b + 1) * 10 * 1000 / _seg->speed;
-        step = ((u32)fc_effect.b + 1) * 10 * 1000 / fc_effect.dream_scene.speed;
-        // step = ((u32)fc_effect.b - 1) * 10 * 10000 / _seg->speed; // （放大了10000倍）
+        // step = ((u32)LED_FULL_BRIGHTNESS + 1) * 10 * 1000 / _seg->speed;
+        step = ((u32)LED_FULL_BRIGHTNESS + 1) * 10 * 1000 / _seg->speed;
+        // step = ((u32)LED_FULL_BRIGHTNESS - 1) * 10 * 10000 / _seg->speed; // （放大了10000倍）
 
         if (0 == _seg_rt->counter_mode_step &&
             0 == _seg_rt->aux_param &&
@@ -4552,7 +4548,7 @@ u16 colorful_lights_auto(void)
                 当前颜色为黑色，向目标颜色渐变（看起来像呼吸渐亮）
             */
             dest_color = _seg->colors[_seg_rt->aux_param];
-            // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)fc_effect.b);
+            // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
             brightness = 0;
             temp_step = 0;
             // Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
@@ -4584,16 +4580,16 @@ u16 colorful_lights_auto(void)
                 }
 
                 brightness = _seg_rt->counter_mode_step;
-                if (brightness > (u16)fc_effect.b)
+                if (brightness > (u16)LED_FULL_BRIGHTNESS)
                 {
-                    brightness = ((u16)fc_effect.b * 2) - brightness;
+                    brightness = ((u16)LED_FULL_BRIGHTNESS * 2) - brightness;
                 }
 
                 /*
-                    0 -> fc_effect.b，共 fc_effect.b 个步骤，灯光渐亮
-                    fc_effect.b -> 0，共 fc_effect.b 个步骤，灯光渐暗
+                    0 -> LED_FULL_BRIGHTNESS，共 LED_FULL_BRIGHTNESS 个步骤，灯光渐亮
+                    LED_FULL_BRIGHTNESS -> 0，共 LED_FULL_BRIGHTNESS 个步骤，灯光渐暗
                 */
-                if (_seg_rt->counter_mode_step >= ((u32)fc_effect.b * 2))
+                if (_seg_rt->counter_mode_step >= ((u32)LED_FULL_BRIGHTNESS * 2))
                 {
                     _seg_rt->counter_mode_step = 0;
                     temp_step = 0;
@@ -4608,7 +4604,7 @@ u16 colorful_lights_auto(void)
 
                     dest_color = _seg->colors[_seg_rt->aux_param];
                     // Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len); // 防止动画最后没有熄灭灯光
-                    // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)fc_effect.b);
+                    // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
 
                     SET_CYCLE;
                 }
