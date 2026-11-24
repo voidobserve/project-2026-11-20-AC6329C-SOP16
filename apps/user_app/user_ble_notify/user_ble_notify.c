@@ -105,33 +105,58 @@ static int ble_notify_send_one(void)
 /**
  * @brief 指令处理线程：没有数据时阻塞等待，有数据立即发送
  */
+/* 协议栈一直发不出去时，最多重试这么多次就丢掉一帧，避免死等 */
+#define BLE_NOTIFY_RETRY_MAX 50
+
+static void ble_notify_drop_all(void)
+{
+    ble_notify_lock();
+    user_ble_notify_obj.send_buff_num = 0;
+    user_ble_notify_obj.send_buff_tail = user_ble_notify_obj.send_buff_head;
+    ble_notify_unlock();
+}
+
+/* 丢掉最旧的一帧 */
+static void ble_notify_drop_one(void)
+{
+    u8 tail;
+
+    ble_notify_lock();
+    if (user_ble_notify_obj.send_buff_num > 0) {
+        tail = user_ble_notify_obj.send_buff_tail + 1;
+        if (tail >= USER_BLE_NOTIFY_SEND_BUFF_MAX_NUM) {
+            tail = 0;
+        }
+        user_ble_notify_obj.send_buff_tail = tail;
+        user_ble_notify_obj.send_buff_num--;
+    }
+    ble_notify_unlock();
+}
+
 static void ble_notify_param_handle(void)
 {
     extern hci_con_handle_t ZD_HCI_handle;
-    u8 num;
+    u8 retry = 0;
 
     while (1) {
         os_sem_pend(&ble_notify_sem, 0); // 没有数据，阻塞在这里
 
-        while (1) {
-            num = user_ble_notify_obj.send_buff_num;
-            if (num == 0) {
-                break;
-            }
-
+        while (user_ble_notify_obj.send_buff_num > 0) {
             if (ZD_HCI_handle == 0) {
                 /* 没有连接，丢弃积压的数据 */
-                ble_notify_lock();
-                user_ble_notify_obj.send_buff_num = 0;
-                user_ble_notify_obj.send_buff_tail =
-                    user_ble_notify_obj.send_buff_head;
-                ble_notify_unlock();
+                ble_notify_drop_all();
                 break;
             }
 
             if (ble_notify_send_one() != 0) {
                 /* 协议栈缓冲满，让出 CPU 后再试 */
+                if (++retry >= BLE_NOTIFY_RETRY_MAX) {
+                    retry = 0;
+                    ble_notify_drop_one(); // 长时间发不出去，丢掉最旧的一帧
+                }
                 os_time_dly(1);
+            } else {
+                retry = 0;
             }
         }
     }

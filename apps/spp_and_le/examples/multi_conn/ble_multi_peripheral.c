@@ -214,6 +214,9 @@ static int multi_event_packet_handler(int event, u8 *packet, u16 size, u8 *ext_p
 
     case GATT_COMM_EVENT_DISCONNECT_COMPLETE:
         log_info("disconnect_handle:%04x,reason= %02x\n", little_endian_read_16(packet, 0), packet[2]);
+        if (ZD_HCI_handle == little_endian_read_16(packet, 0)) {
+            ZD_HCI_handle = 0; // 断开后清掉上报句柄，避免往失效的链接发数据
+        }
         if (packet[2] == 8)
         {
             if (pair_bond_info[0] == PER_PAIR_BOND_TAG)
@@ -420,6 +423,10 @@ static int multi_att_write_callback(hci_con_handle_t connection_handle, uint16_t
         log_info("\n------write ccc:%04x,%02x\n", handle, buffer[0]);
         multi_send_connetion_update_deal(connection_handle); // 使用多从机+主机
         att_set_ccc_config(handle, buffer[0]);
+        if (buffer[0]) {
+            /* app 打开了 notify，这时候上报全部状态它才收得到 */
+            os_taskq_post("msg_task", 1, MSG_APP_CONNECTED);
+        }
         break;
 
     case ATT_CHARACTERISTIC_fff1_01_VALUE_HANDLE:
