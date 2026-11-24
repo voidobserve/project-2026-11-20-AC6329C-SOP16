@@ -526,7 +526,17 @@ void app_protocol_parse(const u8 *frame, u16 len)
     const app_cmd_item_t *item;
     u8 i;
 
-    if (!frame || len < (APP_FRAME_PREFIX_LEN + 2)) {
+    if (!frame) {
+        return;
+    }
+
+    /* 兼容不带前缀的 4 字节形式： 01 02 灯索引 总灯数 */
+    if (len == 4 && frame[0] == 0x01 && frame[1] == 0x02) {
+        led_set_light_target(frame[2], frame[3]);
+        return;
+    }
+
+    if (len < (APP_FRAME_PREFIX_LEN + 2)) {
         return;
     }
     if (frame[0] != APP_FRAME_PREFIX_0 || frame[1] != APP_FRAME_PREFIX_1 ||
