@@ -37,37 +37,27 @@ unsigned long string_hex_Byte(char *str, unsigned char out_Byte)
     int i = 0;
     unsigned char temp = 0;
     unsigned long hex = 0;
-    if ((out_Byte == 1) || (out_Byte == 2) || (out_Byte == 4))
-    {
-        while (i < (out_Byte * 2))
-        {
+    if ((out_Byte == 1) || (out_Byte == 2) || (out_Byte == 4)) {
+        while (i < (out_Byte * 2)) {
             hex <<= 8;
-            if (str[i] >= '0' && str[i] <= '9')
-            {
+            if (str[i] >= '0' && str[i] <= '9') {
                 temp = (str[i] & 0x0f);
-            }
-            else if (str[i] >= 'a' && str[i] <= 'f')
-            {
+            } else if (str[i] >= 'a' && str[i] <= 'f') {
                 temp = ((str[i] + 0x09) & 0x0f);
             }
             ++i;
-            if (out_Byte != 1)
-            {
+            if (out_Byte != 1) {
                 temp <<= 4;
-                if (str[i] >= '0' && str[i] <= '9')
-                {
+                if (str[i] >= '0' && str[i] <= '9') {
                     temp |= (str[i] & 0x0f);
-                }
-                else if (str[i] >= 'a' && str[i] <= 'f')
-                {
+                } else if (str[i] >= 'a' && str[i] <= 'f') {
                     temp |= ((str[i] + 0x09) & 0x0f);
                 }
             }
             ++i;
             hex |= temp;
         }
-    }
-    else
+    } else
         return 0xffffffff; // 错误类型
     return hex;
 }
@@ -93,18 +83,14 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
     // m_hsv_to_rgb(&colour_R,&colour_G,&colour_B,colour_H,colour_S,colour_V);
 
     /*提取DP数据*/
-    switch (dp_data_header.id)
-    {
+    switch (dp_data_header.id) {
     case DPID_SWITCH_LED: // 开关(可下发可上报)
         printf("\r\n DPID_SWITCH_LED");
 
         fc_effect.on_off_flag = buff[4];
-        if (fc_effect.on_off_flag == DEVICE_ON)
-        {
+        if (fc_effect.on_off_flag == DEVICE_ON) {
             soft_turn_on_the_light();
-        }
-        else
-        {
+        } else {
             soft_turn_off_lights();
         }
         break;
@@ -164,8 +150,7 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
         fc_effect.dream_scene.direction = buff[5];
         // 段大小
         fc_effect.dream_scene.seg_size = buff[6];
-        if (fc_effect.dream_scene.c_n > MAX_NUM_COLORS)
-        {
+        if (fc_effect.dream_scene.c_n > MAX_NUM_COLORS) {
             fc_effect.dream_scene.c_n = MAX_NUM_COLORS;
         }
         // 颜色数量
@@ -174,15 +159,16 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
         memset(fc_effect.dream_scene.rgb, 0, sizeof(fc_effect.dream_scene.rgb));
 
         // 数据循环传输
-        for (num = 0; num < fc_effect.dream_scene.c_n; num++)
-        {
+        for (num = 0; num < fc_effect.dream_scene.c_n; num++) {
             fc_effect.dream_scene.rgb[num].r = buff[8 + num * 3];
             fc_effect.dream_scene.rgb[num].g = buff[9 + num * 3];
             fc_effect.dream_scene.rgb[num].b = buff[10 + num * 3];
         }
         printf("\n fc_effect.dream_scene.c_n=%d", fc_effect.dream_scene.c_n);
-        printf_buf(fc_effect.dream_scene.rgb, fc_effect.dream_scene.c_n * sizeof(color_t));
-        printf("\n fc_effect.dream_scene.direction=%d", fc_effect.dream_scene.direction);
+        printf_buf(fc_effect.dream_scene.rgb,
+                   fc_effect.dream_scene.c_n * sizeof(color_t));
+        printf("\n fc_effect.dream_scene.direction=%d",
+               fc_effect.dream_scene.direction);
         set_fc_effect();
         break;
 
@@ -219,16 +205,14 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
 
         dp_draw_tool.white_b = buff[11] * 10;
 
-        if (buff[13] == 0x81)
-        {
+        if (buff[13] == 0x81) {
             dp_draw_tool.led_place = buff[14];
             dp_draw_tool.led_place <<= 8;
             dp_draw_tool.led_place |= buff[15];
         }
 
         // 效果参数
-        if (dp_draw_tool.white_b != 0)
-        {
+        if (dp_draw_tool.white_b != 0) {
             dp_draw_tool.colour.h_val = 0;
             dp_draw_tool.colour.s_val = 0;
             dp_draw_tool.colour.v_val = dp_draw_tool.white_b;
@@ -354,12 +338,9 @@ void fd_meteor_on_off(void)
     tp_buffer[len++] = 0x02;
 
     // 目前在 app 中，1表示开启，2表示关闭
-    if (DEVICE_ON == fc_effect.star_on_off)
-    {
+    if (DEVICE_ON == fc_effect.star_on_off) {
         data = 1;
-    }
-    else
-    {
+    } else {
         data = 2;
     }
 
@@ -481,18 +462,16 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
 {
     volatile u8 send_buf_len = 0; // 存放待发送的指令长度
     // const u8 send_addr_len = 6;        // 存放待发送的地址的长度
-    const u8 send_data_prefix_len = 3; // 存放待发送的指令的前缀长度(0x01、0xE9、0x00共3bytes)
-    volatile uint8_t Send_buffer[20];  // 发送缓存
+    const u8 send_data_prefix_len =
+        3; // 存放待发送的指令的前缀长度(0x01、0xE9、0x00共3bytes)
+    volatile uint8_t Send_buffer[20]; // 发送缓存
     // memcpy(Send_buffer, Ble_Addr, 6);
     // send_buf_len += 6;
 
-    if (len >= 5 &&
-        LedCommand[0] == 0x01 &&
-        LedCommand[1] == 0xE9 &&
+    if (len >= 5 && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
         LedCommand[2] == 0x00 &&
 
-        LedCommand[3] == 0x01 &&
-        LedCommand[4] == 0x03) // 与APP同步数据
+        LedCommand[3] == 0x01 && LedCommand[4] == 0x03) // 与APP同步数据
     {
         // 灯光
         //  -----------------设备信息------------------------------
@@ -654,49 +633,39 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         // ble_comm_att_send_data(ZD_HCI_handle, ATT_CHARACTERISTIC_fff1_01_VALUE_HANDLE, Send_buffer, send_buf_len, ATT_OP_AUTO_READ_CCC);
         // os_time_dly(1);
         user_ble_notify_obj.param_put(Send_buffer, send_buf_len);
-    }
-    else
-    {
+    } else {
         //---------------------------------接收到开关灯命令-----------------------------------
-        if (len >= 6 &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= 6 && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x01 &&
-            LedCommand[4] == 0x01)
-        {
+            LedCommand[3] == 0x01 && LedCommand[4] == 0x01) {
             /*
-                这里只控制七彩灯开关
-                开启七彩灯，顺便打开电机
-                关闭七彩灯，顺便关电机
+                总开关：控制七彩灯、电机、流星灯
+                开启：打开七彩灯、电机、流星灯
+                关闭：关闭七彩灯、电机、流星灯
             */
-            if (LedCommand[5] == 0x01)
-            {
+            if (LedCommand[5] == 0x01) {
                 // 开灯
                 colorful_light_open();
                 motor_open();
-            }
-            else
-            {
-                // 关闭七彩灯，顺便关电机
+                app_set_on_off_meteor(1); // 总开关同时打开流星灯
+            } else {
+                // 关灯：关闭七彩灯、电机、流星灯
                 colorful_light_close();
                 motor_close();
+                app_set_on_off_meteor(2); // 总开关同时关闭流星灯
             }
 
             fb_led_on_off_state(); // 与app反馈七彩灯的开关状态
             fb_motor_mode();       // 向app反馈电机的模式
             fb_motor_speed();      // 向app反馈电机转速
+            fd_meteor_on_off();    // 向app反馈流星灯开关状态
         }
 
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x2F &&
-            LedCommand[4] == 0x02)
-        {
+            LedCommand[3] == 0x2F && LedCommand[4] == 0x02) {
             // ----------------------------------------------------------------
             // 流星灯开关
             app_set_on_off_meteor(LedCommand[5]);
@@ -704,18 +673,13 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         //---------------------------------更新RGB-----------------------------------
-        if (len >= (3 + 6) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 6) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x04 &&
-            LedCommand[4] == 0x01 &&
-            LedCommand[5] == 0x1e)
-        {
+            LedCommand[3] == 0x04 && LedCommand[4] == 0x01 &&
+            LedCommand[5] == 0x1e) {
             // 根据app发送过来的rgb数据，设置七彩灯为静态模式，显示对应的颜色
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            if (DEVICE_OFF == get_on_off_state()) {
                 return;
             }
 
@@ -725,82 +689,57 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         //---------------------------------静态（模式）任务处理-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x04 &&
-            LedCommand[4] == 0x02 &&
+            LedCommand[3] == 0x04 && LedCommand[4] == 0x02 &&
             LedCommand[5] >= 0 && // 颜色索引
-            LedCommand[5] < 0x07)
-        {
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            LedCommand[5] < 0x07) {
+            if (DEVICE_OFF == get_on_off_state()) {
                 return;
             }
 
             fc_effect.app_rgb_mode = LedCommand[5];
-            switch (LedCommand[5])
-            {
-            case 0:
-            {
+            switch (LedCommand[5]) {
+            case 0: {
                 colorful_lights_set_static_color(RED);
-            }
-            break;
+            } break;
                 // ================================
-            case 1:
-            {
+            case 1: {
                 colorful_lights_set_static_color(GREEN);
-            }
-            break;
+            } break;
                 // ================================
-            case 2:
-            {
+            case 2: {
                 colorful_lights_set_static_color(BLUE);
-            }
-            break;
+            } break;
                 // ================================
-            case 3:
-            {
+            case 3: {
                 colorful_lights_set_static_color(CYAN);
-            }
-            break;
+            } break;
                 // ================================
-            case 4:
-            {
+            case 4: {
                 colorful_lights_set_static_color(YELLOW);
-            }
-            break;
+            } break;
                 // ================================
-            case 5:
-            {
+            case 5: {
                 colorful_lights_set_static_color(PURPLE);
-            }
-            break;
+            } break;
                 // ================================
-            case 6:
-            {
+            case 6: {
                 colorful_lights_set_static_color(PURE_WHITE);
-            }
-            break;
+            } break;
             }
         }
 
         //---------------------------------动态处理-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x04 &&
-            LedCommand[4] == 0x02 &&
+            LedCommand[3] == 0x04 && LedCommand[4] == 0x02 &&
             LedCommand[5] >= 0x07 && // 动态模式索引
-            LedCommand[5] <= 0x20)
-        {
+            LedCommand[5] <= 0x20) {
             // 设置七彩灯为动态模式，模式由app发送过来
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            if (DEVICE_OFF == get_on_off_state()) {
                 return;
             }
             fc_effect.app_rgb_mode = LedCommand[5];
@@ -808,38 +747,29 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         //---------------------------------调节亮度0-100-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x04 &&
-            LedCommand[4] == 0x03)
-        {
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            LedCommand[3] == 0x04 && LedCommand[4] == 0x03) {
+            if (DEVICE_OFF == get_on_off_state()) {
                 return;
             }
 
             extern void app_set_bright(u8 tp_b);
             app_set_bright(LedCommand[5]);
-            WS2812FX_resetSegmentRuntime(0); // 清空灯光动画运行时使用的数据，让动画重新开始跑
-            set_fc_effect();                 // 设置完后，让七彩灯重新开始跑
+            WS2812FX_resetSegmentRuntime(
+                0);          // 清空灯光动画运行时使用的数据，让动画重新开始跑
+            set_fc_effect(); // 设置完后，让七彩灯重新开始跑
             fb_bright();
         }
 
         //---------------------------------调节速度0-100-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x04 &&
-            LedCommand[4] == 0x04)
-        {
+            LedCommand[3] == 0x04 && LedCommand[4] == 0x04) {
             // USER_TO_DO 调节速度时，如果设备已经关机，只修改速度值，不调用对应的动画
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            if (DEVICE_OFF == get_on_off_state()) {
 #if USER_DEBUG_ENABLE
                 // printf("device off\n");
                 // printf("app set speed exit\n");
@@ -849,22 +779,19 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
 
             // 范围 0-100
             extern void app_set_speed(u8 tp_speed);
-            app_set_speed(LedCommand[5]);    //
-            WS2812FX_resetSegmentRuntime(0); // 清空灯光动画运行时使用的数据，让动画重新开始跑
-            set_fc_effect();                 //
+            app_set_speed(LedCommand[5]); //
+            WS2812FX_resetSegmentRuntime(
+                0);          // 清空灯光动画运行时使用的数据，让动画重新开始跑
+            set_fc_effect(); //
             fb_speed();
             // phone_music_soure = 1;
         }
 
         //---------------------------------更改RGB接口-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x04 &&
-            LedCommand[4] == 0x05)
-        {
+            LedCommand[3] == 0x04 && LedCommand[4] == 0x05) {
             // extern void app_set_RGBsequence(u8 s);
             // app_set_RGBsequence(LedCommand[5]);
             // fb_RGBsequence();
@@ -872,16 +799,11 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         //---------------------------------W（灰度调节）控制----------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x04 &&
-            LedCommand[4] == 0x06)
-        {
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            LedCommand[3] == 0x04 && LedCommand[4] == 0x06) {
+            if (DEVICE_OFF == get_on_off_state()) {
                 return;
             }
 
@@ -890,16 +812,11 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         //---------------------------------手机音乐律动 手机麦克风-----------------------------------
-        if (len >= (3 + 5) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 5) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x06 &&
-            LedCommand[4] == 0x04)
-        {
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            LedCommand[3] == 0x06 && LedCommand[4] == 0x04) {
+            if (DEVICE_OFF == get_on_off_state()) {
                 return;
             }
 
@@ -913,18 +830,14 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
 #if USER_DEBUG_ENABLE
 // printf("r = %d, g = %d, b = %d", r, g, b);
 #endif
-                if (fc_effect.rgb.r == 0xFF &&
-                    fc_effect.rgb.g == 0xFF &&
-                    fc_effect.rgb.b == 0xFF)
-                {
+                if (fc_effect.rgb.r == 0xFF && fc_effect.rgb.g == 0xFF &&
+                    fc_effect.rgb.b == 0xFF) {
 
                     fc_effect.rgb.r = 0;
                     fc_effect.rgb.g = 0;
                     fc_effect.rgb.b = 0;
                     fc_effect.rgb.w = 255;
-                }
-                else
-                {
+                } else {
                     fc_effect.rgb.w = 0;
                 }
                 set_fc_effect(); // 效果调度
@@ -932,22 +845,16 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         //---------------------------------外麦声控模式-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x06 &&
-            LedCommand[4] == 0x06)
-        {
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            LedCommand[3] == 0x06 && LedCommand[4] == 0x06) {
+            if (DEVICE_OFF == get_on_off_state()) {
                 return;
             }
 
             extern void app_set_music_mode(u8 tp_m);
-            if (fc_effect.music.m_type != EXTERIOR_MIC)
-            {
+            if (fc_effect.music.m_type != EXTERIOR_MIC) {
                 // 如果不在外部麦克风模式，设置为外部麦克风模式（可能app界面跳转太快，单片机没有收到切换模式的信息）
                 fc_effect.music.m_type = EXTERIOR_MIC;
             }
@@ -967,16 +874,11 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         //---------------------------------设备手机麦或者外麦-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x06 &&
-            LedCommand[4] == 0x07)
-        {
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            LedCommand[3] == 0x06 && LedCommand[4] == 0x07) {
+            if (DEVICE_OFF == get_on_off_state()) {
                 return;
             }
 
@@ -986,8 +888,7 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
             fc_effect.Now_state = IS_light_music;
 
             // printf("fc_effect.music.m = %u\n", fc_effect.music.m);
-            if (fc_effect.music.m >= 4)
-            {
+            if (fc_effect.music.m >= 4) {
                 // 如果音乐模式的索引越界，则将索引置为
                 fc_effect.music.m = 3;
             }
@@ -1006,14 +907,10 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         //---------------------------------设置麦克风灵，电机，流星 灵敏度-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x2F &&
-            LedCommand[4] == 0x05)
-        {
+            LedCommand[3] == 0x2F && LedCommand[4] == 0x05) {
             // if (DEVICE_OFF == get_on_off_state())
             // {
             //     return;
@@ -1025,17 +922,12 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
 
         //--------------------------  流星相关 ----------------------------------------------
         // --------------------------------流星模式-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x2F &&
-            LedCommand[4] == 0x00 &&
-            fc_effect.star_on_off == DEVICE_ON)
-        {
-            if (DEVICE_OFF == fc_effect.star_on_off)
-            {
+            LedCommand[3] == 0x2F && LedCommand[4] == 0x00 &&
+            fc_effect.star_on_off == DEVICE_ON) {
+            if (DEVICE_OFF == fc_effect.star_on_off) {
                 return;
             }
 
@@ -1043,17 +935,12 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
             app_set_mereor_mode(LedCommand[5]);       // LedCommand[5] 模式索引
         }
         //-------------------------------- 流星速度-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x2F &&
-            LedCommand[4] == 0x01 &&
-            fc_effect.star_on_off == DEVICE_ON)
-        {
-            if (DEVICE_OFF == fc_effect.star_on_off)
-            {
+            LedCommand[3] == 0x2F && LedCommand[4] == 0x01 &&
+            fc_effect.star_on_off == DEVICE_ON) {
+            if (DEVICE_OFF == fc_effect.star_on_off) {
                 fd_meteor_speed();
                 return;
             }
@@ -1064,17 +951,12 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         // --------------------------------流星灯时间间隔-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x2F &&
-            LedCommand[4] == 0x03 &&
-            fc_effect.star_on_off == DEVICE_ON)
-        {
-            if (DEVICE_OFF == fc_effect.star_on_off)
-            {
+            LedCommand[3] == 0x2F && LedCommand[4] == 0x03 &&
+            fc_effect.star_on_off == DEVICE_ON) {
+            if (DEVICE_OFF == fc_effect.star_on_off) {
                 fd_meteor_cycle();
                 return;
             }
@@ -1085,14 +967,10 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         // ---------------------------------设置电机模式-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x2F &&
-            LedCommand[4] == 0x06)
-        {
+            LedCommand[3] == 0x2F && LedCommand[4] == 0x06) {
             // if (DEVICE_OFF == get_on_off_state())
             // {
             //     // 如果七彩灯没有开，不设置电机模式（七彩灯跟电机绑定）
@@ -1104,47 +982,36 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
             // }
 
             // 旧版的程序是延时关闭，如果频繁切换电机模式，就会有问题，现在是如果设置了关闭电机，就直接关闭，不用延时关闭
-            if (LedCommand[5] == MOTOR_MODE_STOP)
-            {
-                if (fc_effect.base_ins.mode != MOTOR_MODE_STOP)
-                {
+            if (LedCommand[5] == MOTOR_MODE_STOP) {
+                if (fc_effect.base_ins.mode != MOTOR_MODE_STOP) {
                     fc_effect.base_ins.last_mode = fc_effect.base_ins.mode;
                     fc_effect.base_ins.mode = MOTOR_MODE_STOP;
                     fc_effect.motor_on_off = DEVICE_OFF;
-                }
-                else
-                {
+                } else {
                     // 如果当前电机已经停止，需要恢复成原来的模式
                     fc_effect.base_ins.mode = fc_effect.base_ins.last_mode;
                     fc_effect.motor_on_off = DEVICE_ON;
                 }
-            }
-            else
-            {
+            } else {
                 fc_effect.motor_on_off = DEVICE_ON;
                 fc_effect.base_ins.mode = LedCommand[5];
             }
 
-            if (fc_effect.base_ins.mode == MOTOR_MODE_MUSIC_RULATION)
-            {
+            if (fc_effect.base_ins.mode == MOTOR_MODE_MUSIC_RULATION) {
                 // 声控模式，默认设置电机为正转，最慢速度
                 motor_package_data(MOTOR_MODE_FORWARD, 35);
-            }
-            else if (fc_effect.base_ins.mode == MOTOR_MODE_FORWARD_REVERSE)
-            {
+            } else if (fc_effect.base_ins.mode == MOTOR_MODE_FORWARD_REVERSE) {
                 // 如果是正反转
-                if (fc_effect.base_ins.dir_in_mode_forward_reverse == 0)
-                {
-                    motor_package_data(MOTOR_MODE_FORWARD, fc_effect.base_ins.period);
+                if (fc_effect.base_ins.dir_in_mode_forward_reverse == 0) {
+                    motor_package_data(MOTOR_MODE_FORWARD,
+                                       fc_effect.base_ins.period);
+                } else {
+                    motor_package_data(MOTOR_MODE_REVERSE,
+                                       fc_effect.base_ins.period);
                 }
-                else
-                {
-                    motor_package_data(MOTOR_MODE_REVERSE, fc_effect.base_ins.period);
-                }
-            }
-            else
-            {
-                motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
+            } else {
+                motor_package_data(fc_effect.base_ins.mode,
+                                   fc_effect.base_ins.period);
             }
 
             os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
@@ -1152,71 +1019,59 @@ void parse_zd_data(unsigned char *LedCommand, u8 len)
         }
 
         // --------------------------------设置电机转速-----------------------------------
-        if (len >= (3 + 3) &&
-            LedCommand[0] == 0x01 &&
-            LedCommand[1] == 0xE9 &&
+        if (len >= (3 + 3) && LedCommand[0] == 0x01 && LedCommand[1] == 0xE9 &&
             LedCommand[2] == 0x00 &&
 
-            LedCommand[3] == 0x2F &&
-            LedCommand[4] == 0x07)
-        {
+            LedCommand[3] == 0x2F && LedCommand[4] == 0x07) {
             fc_effect.base_ins.period = LedCommand[5];
 
             // 如果app传过来的数值不在motor_period数组中，则给速度值和速度值索引一个默认值
             // 更新 fc_effect.star_speed_index 索引值，后续重新上电要根据这个索引值来找到对应的电机转速
-            for (u8 i = 0; i < ARRAY_SIZE(motor_period); i++)
-            {
-                if (motor_period[i] == fc_effect.base_ins.period)
-                {
+            for (u8 i = 0; i < ARRAY_SIZE(motor_period); i++) {
+                if (motor_period[i] == fc_effect.base_ins.period) {
                     fc_effect.motor_speed_index = i;
                     break;
                 }
 
-                if (i == ARRAY_SIZE(motor_period) - 1)
-                {
+                if (i == ARRAY_SIZE(motor_period) - 1) {
                     // 如果到最后一个元素，都没有找到对应的索引值
                     // 给一个默认值
                     fc_effect.motor_speed_index = 0;
                 }
             }
 
-            fc_effect.base_ins.period = motor_period[fc_effect.motor_speed_index];
+            fc_effect.base_ins.period =
+                motor_period[fc_effect.motor_speed_index];
 
-            if (DEVICE_OFF == get_on_off_state())
-            {
+            if (DEVICE_OFF == get_on_off_state()) {
                 // 七彩灯没有打开，只给电机转速相关的变量赋值，不驱动电机
                 fb_motor_speed();
                 return;
             }
 
             // motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
-            if (fc_effect.base_ins.mode == MOTOR_MODE_FORWARD_REVERSE)
-            {
+            if (fc_effect.base_ins.mode == MOTOR_MODE_FORWARD_REVERSE) {
                 // 如果是在正反转模式下，改变了电机转速，需要根据当前的旋转方向，再设置一次速度
-                if (fc_effect.base_ins.dir_in_mode_forward_reverse == 0)
-                {
+                if (fc_effect.base_ins.dir_in_mode_forward_reverse == 0) {
                     // 当前是在正转
-                    motor_package_data(MOTOR_MODE_FORWARD, fc_effect.base_ins.period);
-                }
-                else
-                {
+                    motor_package_data(MOTOR_MODE_FORWARD,
+                                       fc_effect.base_ins.period);
+                } else {
                     // 当前是在反转
-                    motor_package_data(MOTOR_MODE_REVERSE, fc_effect.base_ins.period);
+                    motor_package_data(MOTOR_MODE_REVERSE,
+                                       fc_effect.base_ins.period);
                 }
 
                 os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
-            }
-            else if (fc_effect.base_ins.mode == MOTOR_MODE_MUSIC_RULATION)
-            {
+            } else if (fc_effect.base_ins.mode == MOTOR_MODE_MUSIC_RULATION) {
                 /*
                     如果是在声控模式下，改变了电机转速，不给电机ic发送数据，
                     只修改 fc_effect.base_ins.period 和 fc_effect.motor_speed_index
                 */
-            }
-            else
-            {
+            } else {
                 // 其他模式，直接给电机ic发送数据
-                motor_package_data(fc_effect.base_ins.mode, fc_effect.base_ins.period);
+                motor_package_data(fc_effect.base_ins.mode,
+                                   fc_effect.base_ins.period);
                 os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
             }
 

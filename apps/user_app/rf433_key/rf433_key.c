@@ -557,13 +557,16 @@ void rf_433_key_event_handle(void)
     {
         // soft_turn_on_the_light(); // 打开设备
 
-        // 只开 七彩灯 和 电机
+        // 总开关：开 七彩灯 + 电机 + 流星灯
         colorful_light_open();
         fb_led_on_off_state(); // 与app反馈七彩灯的开关状态
 
         motor_open();
         fb_motor_mode();  // 向app反馈电机的模式
         fb_motor_speed(); // 向app反馈电机转速
+
+        app_set_on_off_meteor(1); // 总开关同时打开流星灯
+        fd_meteor_on_off();       // 向app反馈流星灯开关状态
     }
     break;
         // ==============================================================================
@@ -573,13 +576,16 @@ void rf_433_key_event_handle(void)
         // 关灯
         // soft_turn_off_lights();
 
-        // 只关 七彩灯 和 电机
+        // 总开关：关 七彩灯 + 电机 + 流星灯
         colorful_light_close();
         fb_led_on_off_state(); // 与app同步开关状态
 
         motor_close();
         fb_motor_mode();  // 向app反馈电机的模式
         fb_motor_speed(); // 向app反馈电机转速
+
+        app_set_on_off_meteor(2); // 总开关同时关闭流星灯
+        fd_meteor_on_off();       // 向app反馈流星灯开关状态
     }
     break;
         // ==============================================================================

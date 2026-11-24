@@ -50,7 +50,7 @@ enum
 enum
 {
     RF24G_28_KEY_EVENT_R1C1_PRESS = 0x00,
-    RF24G_28_KEY_EVENT_R1C1_CLICK   ,
+    RF24G_28_KEY_EVENT_R1C1_CLICK,
     RF24G_28_KEY_EVENT_R1C1_LONG,
     RF24G_28_KEY_EVENT_R1C1_HOLD,
     RF24G_28_KEY_EVENT_R1C1_LOOSE,
@@ -221,13 +221,15 @@ enum
     RF24G_28_KEY_EVENT_MAX,
 };
 
-#define RF34G_KEY_EVENT_MAX (5) // 按键事件种类个数，刚按下、短按、长按、持续hold、松开
+#define RF34G_KEY_EVENT_MAX                                                    \
+    (5) // 按键事件种类个数，刚按下、短按、长按、持续hold、松开
 
 #define RF24G_KEY_SCAN_TIME_MS (10) // 2.4G遥控器按键扫描频率，单位：ms
 #define RF24G_KEY_LONG_TIME_MS (1500)
 #define RF24G_KEY_HOLD_TIME_MS (500)
-#define RF24G_KEY_SCAN_CLICK_DELAY_TIME_MS (0) // 2.4G遥控器按键被抬起后等待连击延时数量
-#define RF24G_KEY_SCAN_FILTER_TIME_MS (0)      // 2.4G遥控器按键消抖延时
+#define RF24G_KEY_SCAN_CLICK_DELAY_TIME_MS                                     \
+    (0) // 2.4G遥控器按键被抬起后等待连击延时数量
+#define RF24G_KEY_SCAN_FILTER_TIME_MS (0) // 2.4G遥控器按键消抖延时
 
 /*
     用 AK803-SOP16 写的遥控器
@@ -264,7 +266,8 @@ typedef void (*rf24_key_handle_func_t)(void);
 extern volatile struct key_driver_para rf24g_scan_para;
 extern volatile u8 rf24g_key_driver_value;
 extern volatile u8 rf24g_key_driver_event;
-extern const rf24_key_handle_func_t rf24_28keys_handle_func_buff[RF24G_28_KEY_EVENT_MAX];
+extern const rf24_key_handle_func_t
+    rf24_28keys_handle_func_buff[RF24G_28_KEY_EVENT_MAX];
 
 void rf24_key_handle(void);
 

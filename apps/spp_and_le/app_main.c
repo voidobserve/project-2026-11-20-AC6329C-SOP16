@@ -20,7 +20,7 @@
 #endif /* #if TCFG_KWS_VOICE_RECOGNITION_ENABLE */
 
 #define LOG_TAG_CONST APP
-#define LOG_TAG "[APP]"
+#define LOG_TAG       "[APP]"
 #define LOG_ERROR_ENABLE
 #define LOG_DEBUG_ENABLE
 #define LOG_INFO_ENABLE
@@ -100,9 +100,7 @@ void app_var_init(void)
     app_var.poweroff_tone_v = 330;
 }
 
-__attribute__((weak))
-u8
-get_charge_online_flag(void)
+__attribute__((weak)) u8 get_charge_online_flag(void)
 {
     return 0;
 }
@@ -113,25 +111,20 @@ void check_power_on_key(void)
 #if TCFG_POWER_ON_NEED_KEY
 
     u32 delay_10ms_cnt = 0;
-    while (1)
-    {
+    while (1) {
         clr_wdt();
         os_time_dly(1);
 
         extern u8 get_power_on_status(void);
-        if (get_power_on_status())
-        {
+        if (get_power_on_status()) {
             log_info("+");
             delay_10ms_cnt++;
-            if (delay_10ms_cnt > 70)
-            {
+            if (delay_10ms_cnt > 70) {
                 /* extern void set_key_poweron_flag(u8 flag); */
                 /* set_key_poweron_flag(1); */
                 return;
             }
-        }
-        else
-        {
+        } else {
             log_info("-");
             delay_10ms_cnt = 0;
             log_info("enter softpoweroff\n");
@@ -145,8 +138,7 @@ void app_main()
 {
     struct intent it;
 
-    if (!UPDATE_SUPPORT_DEV_IS_NULL())
-    {
+    if (!UPDATE_SUPPORT_DEV_IS_NULL()) {
         int update = 0;
         update = update_result_deal();
     }
@@ -154,14 +146,11 @@ void app_main()
     printf(">>>>>>>>>>>>>>>>>app_main...\n");
     printf(">>> v220,2022-11-23 >>>\n");
 
-    if (get_charge_online_flag())
-    {
+    if (get_charge_online_flag()) {
 #if (TCFG_SYS_LVD_EN == 1)
         vbat_check_init();
 #endif
-    }
-    else
-    {
+    } else {
         check_power_on_voltage();
     }
 
@@ -239,8 +228,7 @@ void app_main()
     it.action = ACTION_FINDMY;
 
 #else
-    while (1)
-    {
+    while (1) {
         printf("no app!!!");
     }
 #endif
@@ -267,8 +255,7 @@ void app_switch(const char *name, int action)
 
     init_intent(&it);
     app = get_current_app();
-    if (app)
-    {
+    if (app) {
         /*
          * 退出当前app, 会执行state_machine()函数中APP_STA_STOP 和 APP_STA_DESTORY
          */
@@ -323,18 +310,16 @@ static const u16 timer_div[] = {
 };
 // #define APP_TIMER_CLK (CONFIG_BT_NORMAL_HZ / 2) // clk_get("timer")
 #define APP_TIMER_CLK (24000000) // clk_get("timer")
-#define MAX_TIME_CNT 0x7fff
-#define MIN_TIME_CNT 0x100
-#define TIMER_UNIT 1
+#define MAX_TIME_CNT  0x7fff
+#define MIN_TIME_CNT  0x100
+#define TIMER_UNIT    1
 
-#define TIMER_CON JL_TIMER2->CON
-#define TIMER_CNT JL_TIMER2->CNT
-#define TIMER_PRD JL_TIMER2->PRD
+#define TIMER_CON   JL_TIMER2->CON
+#define TIMER_CNT   JL_TIMER2->CNT
+#define TIMER_PRD   JL_TIMER2->PRD
 #define TIMER_VETOR IRQ_TIME2_IDX
 
-___interrupt
-    AT_VOLATILE_RAM_CODE void
-    user_timer_isr(void) // 125us
+___interrupt AT_VOLATILE_RAM_CODE void user_timer_isr(void) // 125us
 {
 
     TIMER_CON |= BIT(14);
@@ -351,11 +336,10 @@ void user_timer_init(void)
     u8 index;
 
     //	printf("********* user_timer_init **********\n");
-    for (index = 0; index < (sizeof(timer_div) / sizeof(timer_div[0])); index++)
-    {
+    for (index = 0; index < (sizeof(timer_div) / sizeof(timer_div[0]));
+         index++) {
         prd_cnt = TIMER_UNIT * (APP_TIMER_CLK / 8000) / timer_div[index];
-        if (prd_cnt > MIN_TIME_CNT && prd_cnt < MAX_TIME_CNT)
-        {
+        if (prd_cnt > MIN_TIME_CNT && prd_cnt < MAX_TIME_CNT) {
             break;
         }
     }
@@ -363,7 +347,8 @@ void user_timer_init(void)
     TIMER_CNT = 0;
     TIMER_PRD = prd_cnt;
     request_irq(TIMER_VETOR, 3, user_timer_isr, 0);
-    TIMER_CON = (0b0001 << 10) | (index << 4) | (0x01 << 0); // 选择晶振作为时钟源，分频系数，定时器计数模式
+    TIMER_CON = (0b0001 << 10) | (index << 4) |
+                (0x01 << 0); // 选择晶振作为时钟源，分频系数，定时器计数模式
 }
 __initcall(user_timer_init);
 
@@ -377,8 +362,7 @@ void main_while(void)
     read_flash_device_status_init();
     full_color_init();
 
-    while (1)
-    {
+    while (1) {
 #if RF_433_LEARN_ENABLE
         rf_433_key_learn();
 #endif // #if RF_433_LEARN_ENABLE
@@ -407,11 +391,10 @@ void main_while(void)
 
 // 自定义一个简易的消息控制
 // typedef struct
-// {   
+// {
 
 //     u8 flag_is_msg_;
 //     // u8 flag_is_
-
 
 //     void (*)(void);
 // } user_msg_handle_t;
@@ -426,8 +409,7 @@ void user_msg_handle_task(void)
 {
     int msg[32] = {0};
 
-    while (1)
-    {
+    while (1) {
 #if 1
         // os_sem_pend(msg, 0); // 一直阻塞等待信号量
         int ret = os_taskq_pend("msg_task", msg, 1);
@@ -449,79 +431,62 @@ void user_msg_handle_task(void)
         //     printf("msg [%u]: %d\n", (u16)i, msg[i]);
         // }
 
-        switch (msg[1])
-        {
-        case MSG_SEQUENCER_ONE_WIRE_SEND_INFO: // 使能单线发送
-        {
-            // printf("recv one wire send info\n");
-            // for (u8 i = 0; i < 3; i++) // 控制重复发送次数
-            // {
-            //     while (is_one_wire_send_end()) // 如果还未发送完，继续等待
-            //     {
-            //         // printf("one wire send wait\n");
-            //         os_time_dly(1);
-            //     }
-
-            //     enable_one_wire();
-            // }
-
-            motor_send_data();
-        }
-        break;
+        switch (msg[1]) {
+        case MSG_SEQUENCER_ONE_WIRE_SEND_INFO:
+            // 使能单线发送
+            {
+                motor_send_data();
+            }
+            break;
 #if RF_433_LEARN_ENABLE
 
-        case MSG_RF_433_LEARN_SUCCEED:
-        {
+        case MSG_RF_433_LEARN_SUCCEED: {
             // rf433学习/对码完成，闪烁几次当前的七彩灯
-            rf_433_learn_status_update(RF_433_LEARN_STATUS_PROCESSING); // 状态更新，表示正在处理七彩灯对码成功的动画
+            rf_433_learn_status_update(
+                RF_433_LEARN_STATUS_PROCESSING); // 状态更新，表示正在处理七彩灯对码成功的动画
 
             WS2812FX_setSegment_colorOptions(
                 0,                                         // 第0段
                 0,                                         // 起始位置
                 0,                                         // 结束位置
                 &colorful_lights_flash_when_learn_success, // 效果
-                0,                                         // 颜色，WS2812FX_setColors设置
-                fc_effect.dream_scene.speed,               // 速度
-                0);                                        // 选项
-                                                           // 设置颜色部分的程序要放在 WS2812FX_setSegment_colorOptions() 函数调用后
-            if (fc_effect.Now_state == IS_STATIC)
-            {
+                0,                           // 颜色，WS2812FX_setColors设置
+                fc_effect.dream_scene.speed, // 速度
+                0);                          // 选项
+            // 设置颜色部分的程序要放在 WS2812FX_setSegment_colorOptions() 函数调用后
+            if (fc_effect.Now_state == IS_STATIC) {
                 // 如果对码成功之前七彩灯处于静态模式
 #if 1
-                u32 colors_buff[MAX_NUM_COLORS] = {0}; // WS2812FX_setColors() 函数传参只能是这个大小的数组
+                u32 colors_buff[MAX_NUM_COLORS] = {
+                    0}; // WS2812FX_setColors() 函数传参只能是这个大小的数组
                 colors_buff[0] = ((u32)fc_effect.rgb.w << 24) |
                                  ((u32)fc_effect.rgb.r << 16) |
                                  ((u32)fc_effect.rgb.g << 8) |
                                  (u32)fc_effect.rgb.b;
-                WS2812FX_set_coloQty(0, 1); // 设置颜色数量，设置七彩灯的颜色数量为1
+                WS2812FX_set_coloQty(
+                    0, 1); // 设置颜色数量，设置七彩灯的颜色数量为1
                 WS2812FX_setColors(0, colors_buff);
 #endif
                 // printf("__LINE__ %u\n", __LINE__);
                 // printf("colors = %lu \n", colors);
-            }
-            else
-            {
+            } else {
                 // 如果对码成功之前，七彩灯不处于静态模式
                 WS2812FX_set_coloQty(0, fc_effect.dream_scene.c_n);
-                ls_set_colors(fc_effect.dream_scene.c_n, &fc_effect.dream_scene.rgb);
+                ls_set_colors(fc_effect.dream_scene.c_n,
+                              &fc_effect.dream_scene.rgb);
             }
 
             WS2812FX_resetSegmentRuntime(0); // 清除指定段的显示缓存
             WS2812FX_running_flag_set();
-        }
-        break;
+        } break;
 
-        case MSG_RF_433_LEARN_SUCCEED_HANDLE_DONE:
-        {
+        case MSG_RF_433_LEARN_SUCCEED_HANDLE_DONE: {
             // rf433 学习/对码成功的七彩灯动画完成，回到原来的动画
 
-            if (DEVICE_ON == fc_effect.on_off_flag)
-            {
+            if (DEVICE_ON == fc_effect.on_off_flag) {
                 // 如果设备开启
                 set_fc_effect(); // 设置七彩灯的动画
-            }
-            else
-            {
+            } else {
                 // 让七彩灯关闭
                 WS2812FX_setSegment_colorOptions(
                     0,                             // 第0段
@@ -530,22 +495,20 @@ void user_msg_handle_task(void)
                     &colorful_lights_effect_close, // 效果
                     0,                             // 颜色
                     0,                             // 速度
-                    0);                            // 选项，这里像素点大小：3 REVERSE决定方向
-                WS2812FX_resetSegmentRuntime(0);   // 清除指定段的显示缓存
+                    0); // 选项，这里像素点大小：3 REVERSE决定方向
+                WS2812FX_resetSegmentRuntime(0); // 清除指定段的显示缓存
                 WS2812FX_running_flag_set();
             }
 
-            rf_433_learn_status_update(RF_433_LEARN_STATUS_DONE); // 表示对码完成
-        }
-        break;
+            rf_433_learn_status_update(
+                RF_433_LEARN_STATUS_DONE); // 表示对码完成
+        } break;
 
 #endif // #if RF_433_LEARN_ENABLE
 
         case MSG_USER_SAVE_INFO:
-        {
             save_user_data_enable();
-        }
-        break;
+            break;
         }
 #endif
     } // while (1)
@@ -560,8 +523,7 @@ void WS2812_circle_task(void)
 
 void motor_task(void)
 {
-    while (1)
-    {
+    while (1) {
         motor_forward_reverse_mode_handle();
         motor_music_rulation_mode_handle();
         os_time_dly(1);
@@ -570,21 +532,8 @@ void motor_task(void)
 
 void ble_notify_task(void)
 {
-    while (1)
-    {
+    while (1) {
         user_ble_notify_obj.param_handle();
-
-        // {
-        //     static u32 cnt = 0;
-        //     u8 cur_state;
-        //     cnt++;
-        //     if (cnt >= (3000 / 10))
-        //     {
-        //         cnt = 0;
-        //         cur_state = get_ble_work_state();
-        //         printf("cur ble sta == %u\n", (u16)cur_state);
-        //     }
-        // }
 
         /*
             notify 需要一段时间才能发送，

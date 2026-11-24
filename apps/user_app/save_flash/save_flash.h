@@ -15,7 +15,7 @@ typedef struct
 
 #if RF_433_LEARN_ENABLE
     u32 rf_433_addr; // 存放rf433遥控器的地址
-#endif // #if RF_433_LEARN_ENABLE
+#endif               // #if RF_433_LEARN_ENABLE
 } save_flash_t;
 
 #pragma pack()

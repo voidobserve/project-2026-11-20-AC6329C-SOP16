@@ -26,10 +26,10 @@ void read_flash_device_status_init(void)
 {
     int ret = 0;
     // local_irq_disable(); // 禁用中断
-    ret = syscfg_read(CFG_USER_LED_LEDGTH_DATA, (u8 *)(&save_data), sizeof(save_flash_t));
+    ret = syscfg_read(CFG_USER_LED_LEDGTH_DATA, (u8 *)(&save_data),
+                      sizeof(save_flash_t));
     // local_irq_enable(); // 使能中断
-    if (ret != sizeof(save_flash_t))
-    {
+    if (ret != sizeof(save_flash_t)) {
         // 如果读取到的数据个数不一致
         // printf("read save info error \n");
         memset((u8 *)&save_data, 0, sizeof(save_flash_t));
@@ -43,10 +43,9 @@ void read_flash_device_status_init(void)
         // printf("is first power on\n");
 
         // save_user_data_enable();
-    }
-    else
-    {
-        memcpy((u8 *)(&fc_effect), (u8 *)(&save_data.fc_save), sizeof(fc_effect_t));
+    } else {
+        memcpy((u8 *)(&fc_effect), (u8 *)(&save_data.fc_save),
+               sizeof(fc_effect_t));
 #if RF_433_LEARN_ENABLE
         rf_433_addr_update(save_data.rf_433_addr); // 更新rf433遥控器的地址
 #endif
@@ -69,18 +68,15 @@ void read_flash_device_status_init(void)
  */
 void save_user_data_time_count_down(void)
 {
-    if (0 == flag_is_enable_count_down)
-    {
+    if (0 == flag_is_enable_count_down) {
         return;
     }
 
-    if (time_count_down > 0)
-    {
+    if (time_count_down > 0) {
         time_count_down--;
     }
 
-    if (0 == time_count_down)
-    {
+    if (0 == time_count_down) {
         flag_is_enable_count_down = 0;
         flag_is_enable_to_save = 1;
     }
@@ -100,7 +96,8 @@ void save_user_data_area3(void)
 
     os_time_dly(1); // 先让出cpu，处理其他任务，防止看门狗复位
     // local_irq_disable(); // 禁用中断
-    ret = syscfg_write(CFG_USER_LED_LEDGTH_DATA, (u8 *)(&save_data), sizeof(save_flash_t));
+    ret = syscfg_write(CFG_USER_LED_LEDGTH_DATA, (u8 *)(&save_data),
+                       sizeof(save_flash_t));
     // local_irq_enable(); // 使能中断
 
     flag_is_enable_to_save = 0;
@@ -111,7 +108,9 @@ void save_user_data_area3(void)
 void save_user_data_enable(void)
 {
     flag_is_enable_count_down = 0;
-    time_count_down = DELAY_SAVE_FLASH_TIMES / 10; // DELAY_SAVE_FLASH_TIMES / 10 ms计时，实现 DELAY_SAVE_FLASH_TIMES ms延时
+    time_count_down =
+        DELAY_SAVE_FLASH_TIMES /
+        10; // DELAY_SAVE_FLASH_TIMES / 10 ms计时，实现 DELAY_SAVE_FLASH_TIMES ms延时
     flag_is_enable_count_down = 1;
 }
 
@@ -123,8 +122,7 @@ void save_user_data_enable(void)
  */
 void save_user_data_handle(void)
 {
-    if (flag_is_enable_to_save)
-    {
+    if (flag_is_enable_to_save) {
         flag_is_enable_to_save = 0;
         save_user_data_area3();
     }

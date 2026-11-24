@@ -534,7 +534,7 @@ static int multi_make_set_adv_data(void)
     info[index++] = 0x01;
     info[index++] = 0xE9;
     info[index++] = 0x00;
-    info[index++] = 0x06; 
+    info[index++] = 0x07; 
     le_controller_get_mac(&info[index]); // 获取ble的蓝牙public地址
     offset += make_eir_packet_data(&buf[offset], offset, HCI_EIR_DATATYPE_MANUFACTURER_SPECIFIC_DATA, info, ARRAY_SIZE(info));
 

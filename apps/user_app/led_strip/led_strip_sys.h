@@ -6,10 +6,10 @@
 /******************************************************************系统cfg******************************************************************/
 /*定义数据总线大端/小端，二选一*/
 #define SYS_LITTLE_END 0
-#define SYS_BIG_END 1
+#define SYS_BIG_END    1
 // 定义协议大小端
 #define PROTOCOL_END SYS_BIG_END
-#define SYS_BUS_END SYS_LITTLE_END
+#define SYS_BUS_END  SYS_LITTLE_END
 
 #if (PROTOCOL_END == SYS_BUS_END)
 #define __SWP16(n) n
@@ -17,17 +17,16 @@
 #endif
 #if (PROTOCOL_END != SYS_BUS_END)
 #define __SWP16(n) ((((u16)(n) & 0xff00) >> 8) | (((u16)(n) & 0x00FF) << 8))
-#define __SWP32(n) (((u32)(n) & 0xff000000 >> 24) | \
-                    ((u32)(n) & 0x00ff0000 >> 8) |  \
-                    ((u32)(n) & 0x0000ff00 << 8) |  \
-                    ((u32)(n) & 0x000000ff << 24))
+#define __SWP32(n)                                                             \
+    (((u32)(n) & 0xff000000 >> 24) | ((u32)(n) & 0x00ff0000 >> 8) |            \
+     ((u32)(n) & 0x0000ff00 << 8) | ((u32)(n) & 0x000000ff << 24))
 
 #endif
 /******************************************************************灯具配置 cfg******************************************************************/
 
 #define TYPE_Fiber_optic_lights (1) // 光纤灯
-#define TYPE_Magic_lights (2)       // 幻彩灯
-#define LED_STRIP_TYPE TYPE_Fiber_optic_lights
+#define TYPE_Magic_lights       (2) // 幻彩灯
+#define LED_STRIP_TYPE          TYPE_Fiber_optic_lights
 
 /* 定义灯珠颜色，五选1*/
 // #define LED_STRIP_R
@@ -117,8 +116,8 @@ enum
     MSG_SEQUENCER_ONE_WIRE_SEND_INFO, // 使能单线发送（控制电机）
     // MSG_METEOR_LIGHTS_ON,             // 流星灯开启
 
-    MSG_RF_433_LEARN_FAIL,  // 学习/对码 失败（原因：超时）
-    MSG_RF_433_LEARN_SUCCEED, // 学习/对码 成功（完成）
+    MSG_RF_433_LEARN_FAIL,                // 学习/对码 失败（原因：超时）
+    MSG_RF_433_LEARN_SUCCEED,             // 学习/对码 成功（完成）
     MSG_RF_433_LEARN_SUCCEED_HANDLE_DONE, // 学习/对码 成功对应的处理事件完成
 
     MSG_USER_SAVE_INFO, // 将数据写入flash
@@ -136,7 +135,6 @@ void colorful_lights_set_brightness(u8 percent);
 void colorful_lights_set_speed(u8 percent);
 void meteor_lights_set_speed(u8 percent);
 
-
 void ls_add_sensitive(void); // 遥控器控制 -- 灵敏度加
 void ls_sub_sensitive(void); // 遥控器控制 -- 灵敏度减
 
@@ -152,12 +150,13 @@ void meteor_set_mode_can_be_cycled(void); // 遥控器设置流星灯模式（�
 
 void soft_turn_on_the_light(void); // 软开灯处理
 void soft_turn_off_lights(void);   // 软关灯处理
- 
-void colorful_lights_set_static_mode(color_t colors_structure); // 七彩灯设置为静态模式，颜色值由传参设定
+
+void colorful_lights_set_static_mode(
+    color_t colors_structure); // 七彩灯设置为静态模式，颜色值由传参设定
 void colorful_lights_set_static_color(u32 color);
 
 void app_set_on_off_meteor(u8 tp_sw); // 通过app设置流星开关
-void app_set_mereor_speed(u8 tp_s); // 通过app设置流星速度
-void app_set_meteor_pro(u8 tp_p); // 通过app设置流星灯周期
-void app_set_sensitive(u8 tp_s); // 通过app设置灵敏度
+void app_set_mereor_speed(u8 tp_s);   // 通过app设置流星速度
+void app_set_meteor_pro(u8 tp_p);     // 通过app设置流星灯周期
+void app_set_sensitive(u8 tp_s);      // 通过app设置灵敏度
 #endif

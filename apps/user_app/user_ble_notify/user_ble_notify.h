@@ -10,7 +10,8 @@
 typedef struct
 {
     // 发送缓冲区
-    u8 send_buff[USER_BLE_NOTIFY_SEND_BUFF_MAX_NUM][USER_BLE_NOTIFY_SEND_BUFF_MAX_LEN];
+    u8 send_buff[USER_BLE_NOTIFY_SEND_BUFF_MAX_NUM]
+                [USER_BLE_NOTIFY_SEND_BUFF_MAX_LEN];
     u16 send_buff_len[USER_BLE_NOTIFY_SEND_BUFF_MAX_NUM];
     u8 send_buff_head;
     u8 send_buff_tail;

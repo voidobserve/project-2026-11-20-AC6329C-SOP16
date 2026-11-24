@@ -9,8 +9,10 @@ u8 get_sound_triggered_by_meteor_lights(void);   // 获取流星灯的声控结�
 u8 sound_triggered_by_motor_get(void);
 void sound_triggered_by_motor_clear(void);
 
-void colorful_lights_sound_sensitivity_add(void); // 七彩灯声控模式下的灵敏度 增加
-void colorful_lights_sound_sensitivity_sub(void); // 七彩灯声控模式下的灵敏度 减少
+void colorful_lights_sound_sensitivity_add(
+    void); // 七彩灯声控模式下的灵敏度 增加
+void colorful_lights_sound_sensitivity_sub(
+    void); // 七彩灯声控模式下的灵敏度 减少
 
 void meteor_lights_sound_sensitivity_add(void); // 流星灯声控模式下的灵敏度 增加
 void meteor_lights_sound_sensitivity_sub(void); // 流星灯声控模式下的灵敏度 减少
