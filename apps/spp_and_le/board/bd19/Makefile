@@ -169,6 +169,17 @@ INCLUDES := \
 	-I../../../../include_lib/media/media_new/media/cpu/bd19/asm \
 	-I../../../../apps/spp_and_le/include \
 	-I../../../../apps/spp_and_le/board/bd19 \
+	-I../../../../apps/user_app \
+	-I../../../../apps/user_app/led_strip \
+	-I../../../../apps/user_app/one_wire \
+	-I../../../../apps/user_app/protocol \
+	-I../../../../apps/user_app/rf24g_key \
+	-I../../../../apps/user_app/save_flash \
+	-I../../../../apps/user_app/user_ble_notify \
+	-I../../../../apps/user_app/ws2812-fx-lib/WS2812FX_C \
+	-I../../../../apps/user_app/ws2812-fx-lib/Adafruit_NeoPixel_C \
+	-I../../../../apps/spp_and_le/examples/multi_conn \
+	-I../../../../include_lib/btstack/le \
 	-I../../../../apps/common \
 	-I../../../../apps/common/device \
 	-I../../../../apps/common/include \
@@ -410,6 +421,21 @@ c_SRC_FILES := \
 	../../../../apps/spp_and_le/modules/rtc_alarm.c \
 	../../../../apps/spp_and_le/modules/user_cfg.c \
 	../../../../apps/spp_and_le/version.c \
+	../../../../apps/user_app/led_strip/led_strand_effect.c \
+	../../../../apps/user_app/led_strip/led_strip_drive.c \
+	../../../../apps/user_app/led_strip/led_strip_sys.c \
+	../../../../apps/user_app/led_strip/led_strip_voice.c \
+	../../../../apps/user_app/one_wire/one_wire.c \
+	../../../../apps/user_app/protocol/app_protocol.c \
+	../../../../apps/user_app/protocol/app_protocol_handler.c \
+	../../../../apps/user_app/rf24g_key/rf24g_key_driver.c \
+	../../../../apps/user_app/rf24g_key/rf24g_key_handler.c \
+	../../../../apps/user_app/save_flash/save_flash.c \
+	../../../../apps/user_app/user_ble_notify/user_ble_notify.c \
+	../../../../apps/user_app/ws2812-fx-lib/Adafruit_NeoPixel_C/neo_pixel.c \
+	../../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/ws2812fx2.c \
+	../../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/ws2812fx_effect.c \
+	../../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/ws2812fx_tool.c \
 	../../../../cpu/bd19/adc_api.c \
 	../../../../cpu/bd19/audio_codec_clock.c \
 	../../../../cpu/bd19/audio_decode/audio_decode.c \

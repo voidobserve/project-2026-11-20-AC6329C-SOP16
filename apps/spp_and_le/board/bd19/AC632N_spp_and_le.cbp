@@ -91,6 +91,15 @@
 					<Add directory="../../../../include_lib/media/media_new/media/cpu/bd19/asm" />
 					<Add directory="../../../../apps/spp_and_le/include" />
 					<Add directory="../../../../apps/spp_and_le/board/bd19" />
+					<Add directory="../../../../apps/user_app" />
+					<Add directory="../../../../apps/user_app/led_strip" />
+					<Add directory="../../../../apps/user_app/one_wire" />
+					<Add directory="../../../../apps/user_app/protocol" />
+					<Add directory="../../../../apps/user_app/rf24g_key" />
+					<Add directory="../../../../apps/user_app/save_flash" />
+					<Add directory="../../../../apps/user_app/user_ble_notify" />
+					<Add directory="../../../../apps/user_app/ws2812-fx-lib/WS2812FX_C" />
+					<Add directory="../../../../apps/user_app/ws2812-fx-lib/Adafruit_NeoPixel_C" />
 					<Add directory="../../../../apps/common" />
 					<Add directory="../../../../apps/common/device" />
 					<Add directory="../../../../apps/common/include" />

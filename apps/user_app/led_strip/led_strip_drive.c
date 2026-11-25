@@ -11,41 +11,61 @@
 /* RGBW 灯珠通道顺序，默认值见 RGB_LIGHT_ORDER_DEFAULT，可在初始化时修改 */
 u8 rgb_light_order[RGB_BYTES_PER_LED] = RGB_LIGHT_ORDER_DEFAULT;
 
+/* -------------------------------------------------------------------------
+ * 归零码时序（两条灯带一致，按 SM16704PB 规格书 IBIBZIV1.3 第 5 页）
+ *
+ *   码元周期 T  : >= 1200ns（800Kbps 标称 1250ns）
+ *   0 码 T0H    : 200 ~ 400ns（典型 300）
+ *   0 码 T0L    : >= 800ns（典型 900）
+ *   1 码 T1H    : 800 ~ 1000ns（典型 900）
+ *   1 码 T1L    : >= 200ns（典型 300）
+ *   复位 Trst   : 低电平 >= 200us
+ *
+ * 用 42ns 时基实现（8/22/22/8）：
+ *   0 码 = 336ns 高 + 924ns 低 = 1260ns
+ *   1 码 = 924ns 高 + 336ns 低 = 1260ns
+ * 两种码元周期一致，且全部落在规格范围内。
+ *
+ * 注意：idle_level 必须是 0（复位/帧间空闲为低电平），out_inv 必须是 0
+ *       （不反相）。反相 + 空闲高电平不是 SM16704 的协议，芯片不会响应。
+ * ------------------------------------------------------------------------- */
+#define LEDC_TIMING_T1H_CNT 22 /* 924ns */
+#define LEDC_TIMING_T1L_CNT 8  /* 336ns */
+#define LEDC_TIMING_T0H_CNT 8  /* 336ns */
+#define LEDC_TIMING_T0L_CNT 22 /* 924ns */
+
 /**************************  流星灯（单色 8bit/颗）  *************************/
 static const struct ledc_platform_data ledc_meteor_data = {
     .index = LEDC_INDEX_METEOR, // 控制器号
     .port = LEDC_METEOR_PORT,   // 输出引脚
-    // .idle_level = 0,            // 当前帧的空闲电平，0：低电平
-    // .out_inv = 0,               // 起始电平，0：高电平开始
-    .idle_level = 1,     // 当前帧的空闲电平，0：低电平
-    .out_inv = 1,        // 起始电平，0：高电平开始
-    .bit_inv = 1,        // 取数据时按 8 位镜像
-    .t_unit = t_42ns,    // 时间单位
-    .t1h_cnt = 21,       // 1码高电平 = 21 * 42ns = 882ns
-    .t1l_cnt = 7,        // 1码低电平 = 7 * 42ns = 294ns
-    .t0h_cnt = 8,        // 0码高电平 = 8 * 42ns = 336ns
-    .t0l_cnt = 30,       // 0码低电平 = 30 * 42ns = 1260ns
-    .t_rest_cnt = 20000, // 复位信号 = 20000 * 42ns = 840us
+    .idle_level = 0,            // 空闲电平：低（复位码要求低电平）
+    .out_inv = 0,               // 不反相
+    .bit_inv = 1,               // 8 位镜像 -> 每字节高位先发
+    .t_unit = t_42ns,           // 时间单位 42ns
+    .t1h_cnt = LEDC_TIMING_T1H_CNT,
+    .t1l_cnt = LEDC_TIMING_T1L_CNT,
+    .t0h_cnt = LEDC_TIMING_T0H_CNT,
+    .t0l_cnt = LEDC_TIMING_T0L_CNT,
+    .t_rest_cnt = 20000, // 复位信号 = 20000 * 42ns = 840us（>=200us）
     .cbfun = NULL,
 };
 
 /**************************  RGBW 灯（32bit/颗）  *************************/
-/* 两个控制器共用同一个时基（t_unit 必须一致），
-   时序计数值可以各自独立；若实测 RGBW 灯珠对时序更敏感，只改这里即可 */
+/* 4 颗 SM16704PB 级联（U8 -> U9 -> U10 -> U11），每颗 32bit：
+ * R7..R0 / G7..G0 / B7..B0 / W7..W0，高位在前（见规格书第 5 页）。
+ * 两个控制器共用同一个时基（t_unit 必须一致）。 */
 static const struct ledc_platform_data ledc_rgb_data = {
     .index = LEDC_INDEX_RGB,
     .port = LEDC_RGB_PORT,
-    // .idle_level = 0,
-    // .out_inv = 0,
-    .idle_level = 1,
-    .out_inv = 1,
-    .bit_inv = 1,
-    .t_unit = t_42ns,
-    .t1h_cnt = 21,
-    .t1l_cnt = 7,
-    .t0h_cnt = 8,
-    .t0l_cnt = 30,
-    .t_rest_cnt = 20000,
+    .idle_level = 0,  // 空闲电平：低（复位码要求低电平）
+    .out_inv = 0,     // 不反相
+    .bit_inv = 1,     // 8 位镜像 -> 每字节高位先发
+    .t_unit = t_42ns, // 时间单位 42ns
+    .t1h_cnt = LEDC_TIMING_T1H_CNT,
+    .t1l_cnt = LEDC_TIMING_T1L_CNT,
+    .t0h_cnt = LEDC_TIMING_T0H_CNT,
+    .t0l_cnt = LEDC_TIMING_T0L_CNT,
+    .t_rest_cnt = 20000, // 复位信号 = 20000 * 42ns = 840us（>=200us）
     .cbfun = NULL,
 };
 

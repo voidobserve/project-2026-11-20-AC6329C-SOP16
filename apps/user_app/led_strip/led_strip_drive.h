@@ -22,9 +22,10 @@
 #define LED_PIXEL_NUM      (RGB_LIGHT_NUM + METEOR_LED_NUM)
 
 /* RGBW 灯珠的通道顺序：送出的第 0/1/2/3 个字节分别取逻辑像素的哪个通道。
-   默认 WS2812B-RGBW / SK6812-RGBW 为 GRBW，若实物是别的顺序，在初始化时改
-   rgb_light_order[] 即可 */
-#define RGB_LIGHT_ORDER_DEFAULT {1, 0, 2, 3} /* G, R, B, W */
+   SM16704PB 规格书规定 32bit 数据结构为 R7..R0、G7..G0、B7..B0、W7..W0，
+   即先红后绿再蓝最后白，所以这里必须是 R,G,B,W。
+   （WS2812B-RGBW / SK6812-RGBW 常见的是 GRBW，接错只会颜色错位，不会不亮） */
+#define RGB_LIGHT_ORDER_DEFAULT {0, 1, 2, 3} /* R, G, B, W */
 extern u8 rgb_light_order[RGB_BYTES_PER_LED];
 
 /* 两个 ledc 控制器的编号 */
