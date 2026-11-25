@@ -1,5 +1,5 @@
-#ifndef ws2812fx_effect_h
-#define ws2812fx_effect_h
+#ifndef __WS2812FX_EFFECT_H__
+#define __WS2812FX_EFFECT_H__
 
 uint16_t WS2812FX_multiColor_wipe(uint8_t is_reverse, uint8_t rev);
 

@@ -3,14 +3,17 @@
 #define __SAVE_FLASH_H__
 
 #include "led_strip_sys.h"
+#include "led_color_store.h"
 #include "one_wire.h"
 
 #pragma pack(1)
 typedef struct
 {
-    u8 header; // 头部：FLASH_SAVE_MAGIC
-    u8 size;   // 本结构体的大小，用来判断 flash 里存的是不是同一套布局
+    u8 header;  // 头部：FLASH_SAVE_MAGIC
+    u8 version; // 布局版本：字段含义变化时递增
+    u8 size;    // 本结构体的大小，用来判断 flash 里存的是不是同一套布局
     led_state_t led;
+    led_color_store_t colors; // 自定义色表（每颗灯 + 手机麦）
     motor_state_t motor;
 } save_flash_t;
 

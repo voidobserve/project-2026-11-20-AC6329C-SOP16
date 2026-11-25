@@ -168,7 +168,8 @@ void sound_handle(void)
 
     // 流星灯：声控模式（模式 15/16）并且流星灯打开
     if (led_state.meteor.on_off == DEVICE_ON &&
-        (led_state.meteor.mode == 15 || led_state.meteor.mode == 16) &&
+        (led_state.meteor.mode == LED_METEOR_SOUND_COMET ||
+         led_state.meteor.mode == LED_METEOR_SOUND_BURST) &&
         adc * led_state.meteor.sensitivity / 100 > adc_sum_avrg) {
         flag_sound_triggered_in_meteor_lights = 1;
         WS2812FX_triggered_by_meteor_lights();

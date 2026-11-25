@@ -898,6 +898,7 @@
 		<Unit filename="../../../common/update/update.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="../../../user_app/led_strip/led_color_store.h" />
 		<Unit filename="../../../user_app/led_strip/led_strand_effect.c">
 			<Option compilerVar="CC" />
 		</Unit>

@@ -1,5 +1,5 @@
-#ifndef ws2812fx_tool_h
-#define ws2812fx_tool_h
+#ifndef __WS2812FX_TOOL_H__
+#define __WS2812FX_TOOL_H__
 
 // mode helper functions
 uint16_t

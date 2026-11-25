@@ -1,7 +1,6 @@
 #include "rf24g_key_handler.h"
 #include "app_protocol.h"
 #include "led_strip_sys.h"
-#include "led_strand_effect.h"
 #include "led_strip_voice.h"
 #include "user_config.h"
 
@@ -27,9 +26,7 @@ static u8 rf24_read_light(void)
 /* 当前灯是否为静态模式 */
 static u8 rf24_is_static(void)
 {
-    u8 mode = led_state.rgb[rf24_read_light()].mode;
-
-    return (mode < LED_STATIC_PRESET_NUM) || (mode == LED_MODE_CUSTOM_STATIC);
+    return led_state.rgb[rf24_read_light()].mode == LED_MODE_STATIC;
 }
 
 static void rf24_brightness_step(s8 step)
@@ -60,7 +57,13 @@ static void rf24_speed_step(s8 step)
     app_report_speed(led_state.active_light);
 }
 
-static void rf24_set_static(color_t color)
+static void rf24_set_static_raw(u8 r, u8 g, u8 b, u8 w)
+{
+    led_set_static_raw(led_state.active_light, r, g, b, w);
+    app_report_rgb_value(led_state.active_light);
+}
+
+static void rf24_set_static_named(led_color_t color)
 {
     led_set_static_color(led_state.active_light, color);
     app_report_rgb_value(led_state.active_light);
@@ -187,7 +190,7 @@ void rf24g_28keys_event_r3c1_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(255, 0, 0)); // 红
+    rf24_set_static_named(LED_COLOR_RED); // 红
 }
 
 void rf24g_28keys_event_r3c2_press_handle(void)
@@ -195,7 +198,7 @@ void rf24g_28keys_event_r3c2_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(0, 255, 0)); // 绿
+    rf24_set_static_named(LED_COLOR_GREEN); // 绿
 }
 
 void rf24g_28keys_event_r3c3_press_handle(void)
@@ -203,34 +206,29 @@ void rf24g_28keys_event_r3c3_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(0, 0, 255)); // 蓝
+    rf24_set_static_named(LED_COLOR_BLUE); // 蓝
 }
 
 void rf24g_28keys_event_r3c4_press_handle(void)
 {
-    color_t color;
-    color_t current;
+    const rgb_light_cfg_t *cfg;
+    u8 r, g, b, w;
 
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
 
-    current = led_state.rgb[rf24_read_light()].static_color;
+    cfg = &led_state.rgb[rf24_read_light()];
+    led_get_static_rgbw(rf24_read_light(), &r, &g, &b, &w);
 
-    if (led_state.rgb[rf24_read_light()].mode == LED_MODE_CUSTOM_STATIC &&
-        current.r == 0 && current.g == 0 && current.b == 0 &&
-        current.w == 0xFF) {
+    if (cfg->mode == LED_MODE_STATIC && cfg->color == LED_COLOR_CUSTOM &&
+        r == 0 && g == 0 && b == 0 && w == 0xFF) {
         // 之前是纯白色，换成混白色
-        color = led_color_make(0xFF, 0xFF, 0xFF);
+        rf24_set_static_raw(0xFF, 0xFF, 0xFF, 0);
     } else {
         // 纯白色
-        color.r = 0;
-        color.g = 0;
-        color.b = 0;
-        color.w = 0xFF;
+        rf24_set_static_raw(0, 0, 0, 0xFF);
     }
-
-    rf24_set_static(color);
 }
 
 void rf24g_28keys_event_r4c1_press_handle(void)
@@ -238,7 +236,7 @@ void rf24g_28keys_event_r4c1_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(235, 84, 5));
+    rf24_set_static_raw(235, 84, 5, 0);
 }
 
 void rf24g_28keys_event_r4c2_press_handle(void)
@@ -246,7 +244,7 @@ void rf24g_28keys_event_r4c2_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(60, 176, 53));
+    rf24_set_static_raw(60, 176, 53, 0);
 }
 
 void rf24g_28keys_event_r4c3_press_handle(void)
@@ -254,7 +252,7 @@ void rf24g_28keys_event_r4c3_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(1, 145, 216));
+    rf24_set_static_raw(1, 145, 216, 0);
 }
 
 void rf24g_28keys_event_r4c4_press_handle(void)
@@ -270,7 +268,7 @@ void rf24g_28keys_event_r5c1_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(238, 131, 3));
+    rf24_set_static_raw(238, 131, 3, 0);
 }
 
 void rf24g_28keys_event_r5c2_press_handle(void)
@@ -278,7 +276,7 @@ void rf24g_28keys_event_r5c2_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(48, 185, 191));
+    rf24_set_static_raw(48, 185, 191, 0);
 }
 
 void rf24g_28keys_event_r5c3_press_handle(void)
@@ -286,7 +284,7 @@ void rf24g_28keys_event_r5c3_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(49, 32, 126));
+    rf24_set_static_raw(49, 32, 126, 0);
 }
 
 void rf24g_28keys_event_r5c4_press_handle(void)
@@ -302,7 +300,7 @@ void rf24g_28keys_event_r6c1_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(251, 190, 4));
+    rf24_set_static_raw(251, 190, 4, 0);
 }
 
 void rf24g_28keys_event_r6c2_press_handle(void)
@@ -310,7 +308,7 @@ void rf24g_28keys_event_r6c2_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(0, 170, 177));
+    rf24_set_static_raw(0, 170, 177, 0);
 }
 
 void rf24g_28keys_event_r6c3_press_handle(void)
@@ -318,7 +316,7 @@ void rf24g_28keys_event_r6c3_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(104, 58, 146));
+    rf24_set_static_raw(104, 58, 146, 0);
 }
 
 void rf24g_28keys_event_r6c4_press_handle(void)
@@ -334,7 +332,7 @@ void rf24g_28keys_event_r7c1_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(255, 255, 0));
+    rf24_set_static_raw(255, 255, 0, 0);
 }
 
 void rf24g_28keys_event_r7c2_press_handle(void)
@@ -342,7 +340,7 @@ void rf24g_28keys_event_r7c2_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(2, 130, 143));
+    rf24_set_static_raw(2, 130, 143, 0);
 }
 
 void rf24g_28keys_event_r7c3_press_handle(void)
@@ -350,7 +348,7 @@ void rf24g_28keys_event_r7c3_press_handle(void)
     if (led_get_on_off() == DEVICE_OFF) {
         return;
     }
-    rf24_set_static(led_color_make(255, 0, 255)); // 粉
+    rf24_set_static_raw(255, 0, 255, 0); // 粉
 }
 
 void rf24g_28keys_event_r7c4_press_handle(void)

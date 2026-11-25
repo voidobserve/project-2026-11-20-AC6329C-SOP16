@@ -1,5 +1,5 @@
-#ifndef led_strip_sys_h
-#define led_strip_sys_h
+#ifndef __LED_STRIP_SYS_H__
+#define __LED_STRIP_SYS_H__
 
 #include "cpu.h"
 #include "led_strip_drive.h"
@@ -21,10 +21,8 @@ enum
 /* RGB 灯的编号范围 */
 #define LED_LIGHT_NUM RGB_LIGHT_NUM
 
-/* 静态色预设数量：模式编号 0 ~ 6 */
-#define LED_STATIC_PRESET_NUM 7
-/* 自定义静态色（app 直接下发 RGB / 白光） */
-#define LED_MODE_CUSTOM_STATIC 0xFE
+/* app 协议里"自定义静态色"的模式号；内部映射成 LED_MODE_STATIC + LED_COLOR_CUSTOM */
+#define LED_APP_MODE_CUSTOM_STATIC 0xFE
 
 /* 动画按满亮度运算，亮度分级统一在输出层做 */
 #define LED_FULL_BRIGHTNESS 255
@@ -36,13 +34,81 @@ enum
 #define LED_METEOR_SPEED_FAST 30
 
 /****************************************************************** 颜色 */
-typedef struct
+/* 应用层命名色：0 ~ 6 的顺序与 app 的静态模式 0 ~ 6 一一对应。
+   具体 RGBW 数值由内部色表转换，应用层不直接操作输出通道。
+   LED_COLOR_CUSTOM / LED_COLOR_MUSIC 的具体值也放在内部色表里。 */
+typedef enum
 {
-    u8 r;
-    u8 g;
-    u8 b;
-    u8 w; // RGBW 灯珠的白色通道，直通输出（"纯白"只给 w）
-} color_t;
+    LED_COLOR_RED = 0, // 红
+    LED_COLOR_GREEN,   // 绿
+    LED_COLOR_BLUE,    // 蓝
+    LED_COLOR_CYAN,    // 青
+    LED_COLOR_YELLOW,  // 黄
+    LED_COLOR_PURPLE,  // 紫
+    LED_COLOR_WHITE,   // 纯白（只点 W 通道）
+    LED_COLOR_CUSTOM,  // 自定义色：内部色表里按灯区分的 custom 槽
+    LED_COLOR_MUSIC,   // 手机麦律动色：内部色表里的 music 槽
+    LED_COLOR_NUM
+} led_color_t;
+
+/****************************************************************** 模式 */
+/* 单颗 RGB 灯的模式：静态色 + app 下发的动态模式。
+   动态模式的值就是 app 协议里的模式号 0x07 ~ 0x20；
+   静态色统一为 LED_MODE_STATIC，具体颜色由 rgb_light_cfg_t.color 决定。 */
+typedef enum
+{
+    LED_MODE_STATIC = 0x00, // 静态色（app 模式 0 ~ 6 / 0xFE 在接口层映射到这里）
+
+    LED_MODE_JUMP_RGB = 0x07,       // 三色跳变（红/绿/蓝）
+    LED_MODE_JUMP_RAINBOW = 0x08,   // 七色跳变
+    LED_MODE_GRADUAL_RGB = 0x09,    // 三色渐变
+    LED_MODE_GRADUAL_RAINBOW = 0x0A, // 七色渐变
+    LED_MODE_BREATH_RED = 0x0B,     // 红色呼吸
+    LED_MODE_BREATH_GREEN = 0x0C,   // 绿色呼吸
+    LED_MODE_BREATH_BLUE = 0x0D,    // 蓝色呼吸
+    LED_MODE_BREATH_CYAN = 0x0E,    // 青色呼吸
+    LED_MODE_BREATH_YELLOW = 0x0F,  // 黄色呼吸
+    LED_MODE_BREATH_PURPLE = 0x10,  // 紫色呼吸
+    LED_MODE_BREATH_WHITE = 0x11,   // 白色呼吸
+    LED_MODE_GRADUAL_RED_GREEN = 0x12, // 红绿渐变
+    LED_MODE_GRADUAL_BLUE_RED = 0x13,  // 蓝红渐变
+    LED_MODE_GRADUAL_GREEN_BLUE = 0x14, // 绿蓝渐变
+    LED_MODE_FLASH_RAINBOW = 0x15,  // 七色频闪
+    LED_MODE_FLASH_RED = 0x16,      // 红色频闪
+    LED_MODE_FLASH_GREEN = 0x17,    // 绿色频闪
+    LED_MODE_FLASH_BLUE = 0x18,     // 蓝色频闪
+    LED_MODE_FLASH_CYAN = 0x19,     // 青色频闪
+    LED_MODE_FLASH_YELLOW = 0x1A,   // 黄色频闪
+    LED_MODE_FLASH_PURPLE = 0x1B,   // 紫色频闪
+    LED_MODE_FLASH_WHITE = 0x1C,    // 白色频闪
+    LED_MODE_BREATH_RAINBOW = 0x1D, // 七色呼吸
+    LED_MODE_BREATH_BLUE_WHITE = 0x1E,      // 蓝白呼吸
+    LED_MODE_GRADUAL_BLUE_WHITE = 0x1F,     // 蓝白渐变
+    LED_MODE_BREATH_BLUE_WHITE_MIX = 0x20,  // 蓝/纯白/蓝白 三色呼吸
+
+    LED_MODE_LAST = LED_MODE_BREATH_BLUE_WHITE_MIX, // 最后一个动态模式
+} led_mode_t;
+
+/* 流星灯模式：值就是 app 协议里的流星灯模式号 1 ~ 16 */
+typedef enum
+{
+    LED_METEOR_COMET = 1,              // 单流星
+    LED_METEOR_COMET_LONG = 2,         // 单流星（长尾）
+    LED_METEOR_COMET_REVERSE = 3,      // 单流星（反向）
+    LED_METEOR_COMET_LONG_REVERSE = 4, // 单流星（反向，长尾）
+    LED_METEOR_COMET_4 = 5,            // 堆积流水
+    LED_METEOR_CHASE = 6,              // 两段追逐
+    LED_METEOR_CHASE_REVERSE = 7,      // 两段追逐（反向）
+    LED_METEOR_HALF_FLOW = 8,          // 上下半轮流
+    LED_METEOR_HALF_FLOW_REVERSE = 9,  // 上下半轮流（反向）
+    LED_METEOR_SINGLE_FLOW_STACK = 10, // 单点流水 + 堆积
+    LED_METEOR_SINGLE_FLOW_STACK_REVERSE = 11, // 单点流水 + 堆积（反向）
+    LED_METEOR_STACK_FLOW = 12,        // 堆积流水
+    LED_METEOR_STACK_FLOW_REVERSE = 13, // 堆积流水（反向）
+    LED_METEOR_STACK_FLOW_BOTH = 14,   // 正向 + 反向堆积流水
+    LED_METEOR_SOUND_COMET = 15,       // 声控：单发流星
+    LED_METEOR_SOUND_BURST = 16,       // 声控：连发流星
+} led_meteor_mode_t;
 
 typedef enum
 {
@@ -68,11 +134,10 @@ typedef enum
 /* 单颗 RGB 灯的运行参数 */
 typedef struct
 {
-    u8 mode;              // 模式编号：0 ~ 6 预设静态色，0x07 ~ 0x20 动态模式，
-                          // LED_MODE_CUSTOM_STATIC 自定义静态色
-    u8 brightness;        // 亮度 0 ~ 100
-    u8 speed;             // 速度 0 ~ 100（100 最快）
-    color_t static_color; // 自定义静态色（LED_MODE_CUSTOM_STATIC 时有效）
+    led_mode_t mode;   // 模式（见 led_mode_t）
+    u8 brightness;     // 亮度 0 ~ 100
+    u8 speed;          // 速度 0 ~ 100（100 最快）
+    led_color_t color; // 静态色 ID（mode == LED_MODE_STATIC 时有效）
 } rgb_light_cfg_t;
 
 typedef struct
@@ -80,16 +145,15 @@ typedef struct
     u8 mode;        // 音乐效果 0 ~ 3
     u8 sensitivity; // 声控灵敏度 0 ~ 100
     u8 mic_type;    // mic_type_t
-    color_t rgb;    // 手机麦律动时显示的颜色
 } led_music_cfg_t;
 
 typedef struct
 {
-    u8 on_off;      // 流星灯开关
-    u8 mode;        // 流星灯模式 0 ~ 16
-    u8 speed;       // 速度 0 ~ 100（100 最快）
-    u8 period;      // 播放周期，单位秒（2 ~ 20）
-    u8 sensitivity; // 声控灵敏度 0 ~ 100
+    u8 on_off;              // 流星灯开关
+    led_meteor_mode_t mode; // 流星灯模式（见 led_meteor_mode_t）
+    u8 speed;               // 速度 0 ~ 100（100 最快）
+    u8 period;              // 播放周期，单位秒（2 ~ 20）
+    u8 sensitivity;         // 声控灵敏度 0 ~ 100
 
     /* 下面两个是动画库内部用的运行量，app 不直接设置 */
     u8 mode_cycle;  // 1: 动画跑完一轮；0: 正在跑
@@ -156,17 +220,26 @@ u8 led_get_on_off(void);
 
 /****************************************************************** RGB 灯参数设置 */
 /* light: 0 ~ 3，或 LED_LIGHT_ALL */
+/* mode 用 app 协议的 u8 模式号：0 ~ 6 静态色，0x07 ~ 0x20 动态，0xFE 自定义静态色 */
 void led_set_mode(u8 light, u8 mode);
 void led_set_brightness(u8 light, u8 brightness);
 void led_set_speed(u8 light, u8 speed);
-void led_set_static_color(u8 light, color_t color);
+/* 选命名静态色（红/绿/蓝/青/黄/紫/白） */
+void led_set_static_color(u8 light, led_color_t color);
+/* 自定义静态色（任意 RGBW，app / 遥控器下发） */
+void led_set_static_raw(u8 light, u8 r, u8 g, u8 b, u8 w);
 void led_set_white(u8 light, u8 percent);
 void led_set_light_target(u8 light,
                           u8 total); // 新的 app 协议：01 02 索引 总灯数
 
+/* 供协议层上报：转回 app 协议的模式号 / 当前静态色的 RGB（或 RGBW） */
+u8 led_get_app_mode(u8 light);
+void led_get_static_rgb(u8 light, u8 *r, u8 *g, u8 *b);
+void led_get_static_rgbw(u8 light, u8 *r, u8 *g, u8 *b, u8 *w);
+
 /****************************************************************** 流星灯 */
 void led_meteor_switch(u8 on);
-void led_meteor_set_mode(u8 mode);
+void led_meteor_set_mode(u8 mode); // app 协议模式号 1 ~ 16
 void led_meteor_set_speed(u8 speed);
 void led_meteor_set_period(u8 period);
 void led_meteor_set_brightness(u8 brightness);
@@ -175,13 +248,10 @@ void led_meteor_set_brightness(u8 brightness);
 void led_music_set_mode(u8 mode);
 void led_music_set_mic_type(u8 type);
 void led_music_set_sensitivity(u8 sensitivity);
-void led_music_set_phone_color(color_t color);
+void led_music_set_phone_color(u8 r, u8 g, u8 b);
 
 /****************************************************************** 电机 */
 void led_motor_on(void);
 void led_motor_off(void);
-
-/****************************************************************** 段设置工具 */
-void led_segment_set_colors(u8 seg, const color_t *colors, u8 num);
 
 #endif

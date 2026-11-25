@@ -1,5 +1,5 @@
-#ifndef led_strip_voice_h
-#define led_strip_voice_h
+#ifndef __LED_STRIP_VOICE_H__
+#define __LED_STRIP_VOICE_H__
 
 #include "led_strand_effect.h"
 

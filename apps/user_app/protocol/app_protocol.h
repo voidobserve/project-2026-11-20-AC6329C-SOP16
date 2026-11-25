@@ -1,5 +1,5 @@
-#ifndef app_protocol_h
-#define app_protocol_h
+#ifndef __APP_PROTOCOL_H__
+#define __APP_PROTOCOL_H__
 
 #include "cpu.h"
 #include "led_strip_sys.h"

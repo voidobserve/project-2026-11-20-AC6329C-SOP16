@@ -2,7 +2,6 @@
 #include "app_protocol.h"
 #include "app_protocol_handler.h"
 #include "led_strip_sys.h"
-#include "led_strand_effect.h"
 #include "one_wire.h"
 
 /****************************************************************** 指令处理 */
@@ -44,8 +43,7 @@ void app_cmd_static_rgb(const u8 *frame, u16 len)
         return;
     }
 
-    led_set_static_color(app_cmd_light(),
-                         led_color_make(frame[6], frame[7], frame[8]));
+    led_set_static_raw(app_cmd_light(), frame[6], frame[7], frame[8], 0);
     app_report_rgb_value(app_cmd_light());
 }
 
@@ -101,7 +99,7 @@ void app_cmd_phone_mic_color(const u8 *frame, u16 len)
         return;
     }
 
-    led_music_set_phone_color(led_color_make(frame[5], frame[6], frame[7]));
+    led_music_set_phone_color(frame[5], frame[6], frame[7]);
 }
 
 void app_cmd_music_mode(const u8 *frame, u16 len)

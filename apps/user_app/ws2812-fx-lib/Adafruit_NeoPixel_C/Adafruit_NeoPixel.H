@@ -1,5 +1,5 @@
-#ifndef __ADAFRUIT_NEOPIXEL_H
-#define __ADAFRUIT_NEOPIXEL_H
+#ifndef __ADAFRUIT_NEOPIXEL_H__
+#define __ADAFRUIT_NEOPIXEL_H__
 #define ADAFRUIT_NEOPIXEL_VERSION 0x00000001
 
 #include <stdint.h>
@@ -183,4 +183,4 @@ void Adafruit_NeoPixel_fill_with_max_brightness(uint32_t c, uint16_t first, uint
 
 
 
-#endif /* __ADAFRUIT_NEOPIXEL_H */
+#endif /* __ADAFRUIT_NEOPIXEL_H__ */

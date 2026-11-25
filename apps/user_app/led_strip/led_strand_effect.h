@@ -1,5 +1,5 @@
-#ifndef led_strand_effect_h
-#define led_strand_effect_h
+#ifndef __LED_STRAND_EFFECT_H__
+#define __LED_STRAND_EFFECT_H__
 
 #include "cpu.h"
 #include "led_strip_sys.h"
@@ -7,6 +7,17 @@
 #include "WS2812FX.H"
 
 #define MAX_SOUND 10 // 声音ADC采集个数
+
+/****************************************************************** 输出层颜色 */
+/* 效果/输出层使用的 RGBW 颜色值。应用层只使用 led_color_t 颜色 ID，
+   到这里才转成带 W 通道的输出颜色。 */
+typedef struct
+{
+    u8 r;
+    u8 g;
+    u8 b;
+    u8 w; // RGBW 灯珠的白色通道，直通输出（"纯白"只给 w）
+} color_t;
 
 /* 效果类型：把"某颗灯要跑哪种动画"抽象成一个编号，
    每颗 RGB 灯的模式编号和流星灯的模式编号最终都映射到这里 */
@@ -40,26 +51,26 @@ typedef struct
 /* app 的动态模式表：模式编号 0x07 ~ 0x20 */
 typedef struct
 {
-    u8 mode;                    // 模式编号
-    u8 effect;                  // led_effect_type_t
-    u8 color_num;               // 颜色数量
-    u32 colors[MAX_NUM_COLORS]; // 颜色池
+    led_mode_t mode;             // 模式（见 led_strip_sys.h）
+    led_effect_type_t effect;    // 动画类型
+    u8 color_num;                // 颜色数量
+    u32 colors[MAX_NUM_COLORS];  // 颜色池（RGBW 32bit，w<<24|r<<16|g<<8|b）
 } led_mode_desc_t;
 
 /* 流星灯模式表：模式编号 1 ~ 16 */
 typedef struct
 {
-    u8 mode;         // 模式编号
-    mode_ptr effect; // 动画函数
-    u8 options;      // 段选项
+    led_meteor_mode_t mode; // 模式（见 led_strip_sys.h）
+    mode_ptr effect;        // 动画函数
+    u8 options;             // 段选项
 } led_meteor_mode_desc_t;
 
 /* 取某个效果对应的动画函数和段选项，找不到返回 NULL */
-const led_effect_desc_t *led_effect_desc_get(u8 effect);
-/* 取某个 app 模式对应的描述，找不到返回 NULL */
-const led_mode_desc_t *led_mode_desc_get(u8 mode);
+const led_effect_desc_t *led_effect_desc_get(led_effect_type_t effect);
+/* 取某个 app 动态模式对应的描述，找不到返回 NULL */
+const led_mode_desc_t *led_mode_desc_get(led_mode_t mode);
 /* 取某个流星灯模式对应的描述，找不到返回 NULL */
-const led_meteor_mode_desc_t *led_meteor_mode_desc_get(u8 mode);
+const led_meteor_mode_desc_t *led_meteor_mode_desc_get(led_meteor_mode_t mode);
 
 /* 颜色工具 */
 color_t led_color_make(u8 r, u8 g, u8 b);

@@ -1,5 +1,5 @@
-#ifndef adafruit_typedef_h
-#define adafruit_typedef_h
+#ifndef __ADAFRUIT_TYPEDEF_H__
+#define __ADAFRUIT_TYPEDEF_H__
 
 
 #include <stdint.h>

@@ -1,5 +1,5 @@
-#ifndef __ws2812_bsp_h
-#define __ws2812_bsp_h
+#ifndef __WS2812_BSP_H__
+#define __WS2812_BSP_H__
 
 
 #include "adafruit_typedef.h"

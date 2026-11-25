@@ -1,6 +1,6 @@
 
-#ifndef led_strip_drive_h
-#define led_strip_drive_h
+#ifndef __LED_STRIP_DRIVE_H__
+#define __LED_STRIP_DRIVE_H__
 
 #include "board_ac632n_demo_cfg.h"
 #include "asm/gpio.h"

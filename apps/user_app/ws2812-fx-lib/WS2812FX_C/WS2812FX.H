@@ -1,5 +1,5 @@
-#ifndef __WS2812FX_H
-#define __WS2812FX_H
+#ifndef __WS2812FX_H__
+#define __WS2812FX_H__
 #define WS2812FX_VERSION 0x00000001
 #include "adafruit_typedef.h"
 
@@ -263,5 +263,5 @@ void WS2812FX_triggered_by_meteor_lights(void);
 /* 10ms 系统时基（由移植层 neo_pixel.c 提供） */
 void run_tick_per_10ms(void);
 
-#endif /* __BSP_WS2812FX_H */
+#endif /* __WS2812FX_H__ */
 

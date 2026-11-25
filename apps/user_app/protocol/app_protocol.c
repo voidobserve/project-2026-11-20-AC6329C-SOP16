@@ -78,13 +78,16 @@ void app_report_switch(void)
                       led_state.on_off);
 }
 
-/* 读取参数时用的灯号：LED_LIGHT_ALL 取第 1 颗（上报的灯索引仍然是 ALL） */
+/* 读取参数时用的灯号：LED_LIGHT_ALL 取第 1 颗。
+   广播设置时所有目标灯写入的是同一个值，所以回 0xFF 时取任意一颗都相同；
+   0xFF 表示"所有灯都是这个值"，由 app 更新全部灯的 UI。
+   连接后/收到 01 03 的整包上报仍逐颗 0~3，因为各灯状态可能不同。 */
 static u8 app_read_light(u8 light)
 {
     return (light == LED_LIGHT_ALL) ? 0 : light;
 }
 
-/* 灯索引 + 总灯数：告诉 app 后面的数据属于哪颗灯 */
+/* 灯索引 + 总灯数：告诉 app 后面的数据属于哪颗灯（或 0xFF 表示全部） */
 static void app_report_light_target(u8 light)
 {
     u8 buf[2];
@@ -97,32 +100,53 @@ static void app_report_light_target(u8 light)
 
 void app_report_brightness(u8 light)
 {
+    u8 idx = app_read_light(light);
+
+    if (idx >= LED_LIGHT_NUM) {
+        return;
+    }
+
     app_report_light_target(light);
     app_frame_send_u8(app_id_brightness, ARRAY_SIZE(app_id_brightness),
-                      led_state.rgb[app_read_light(light)].brightness);
+                      led_state.rgb[idx].brightness);
 }
 
 void app_report_speed(u8 light)
 {
+    u8 idx = app_read_light(light);
+
+    if (idx >= LED_LIGHT_NUM) {
+        return;
+    }
+
     app_report_light_target(light);
     app_frame_send_u8(app_id_speed, ARRAY_SIZE(app_id_speed),
-                      led_state.rgb[app_read_light(light)].speed);
+                      led_state.rgb[idx].speed);
 }
 
 void app_report_mode(u8 light)
 {
+    u8 idx = app_read_light(light);
+
+    if (idx >= LED_LIGHT_NUM) {
+        return;
+    }
+
     app_report_light_target(light);
     app_frame_send_u8(app_id_mode, ARRAY_SIZE(app_id_mode),
-                      led_state.rgb[app_read_light(light)].mode);
+                      led_get_app_mode(idx));
 }
 
 void app_report_rgb_value(u8 light)
 {
     u8 buf[3];
+    u8 idx = app_read_light(light);
 
-    buf[0] = led_state.rgb[app_read_light(light)].static_color.r;
-    buf[1] = led_state.rgb[app_read_light(light)].static_color.g;
-    buf[2] = led_state.rgb[app_read_light(light)].static_color.b;
+    if (idx >= LED_LIGHT_NUM) {
+        return;
+    }
+
+    led_get_static_rgb(idx, &buf[0], &buf[1], &buf[2]);
 
     app_report_light_target(light);
     app_frame_send(app_id_static_rgb, ARRAY_SIZE(app_id_static_rgb), buf, 3);
@@ -188,7 +212,7 @@ void app_report_meteor_period(void)
 void app_report_meteor_mode(void)
 {
     app_frame_send_u8(app_id_meteor_mode, ARRAY_SIZE(app_id_meteor_mode),
-                      led_state.meteor.mode);
+                      (u8)led_state.meteor.mode);
 }
 
 void app_report_motor_mode(void)
@@ -217,7 +241,7 @@ void app_report_all(void)
         app_frame_send_u8(app_id_brightness, ARRAY_SIZE(app_id_brightness),
                           led_state.rgb[i].brightness);
         app_frame_send_u8(app_id_mode, ARRAY_SIZE(app_id_mode),
-                          led_state.rgb[i].mode);
+                          led_get_app_mode(i));
         app_frame_send_u8(app_id_speed, ARRAY_SIZE(app_id_speed),
                           led_state.rgb[i].speed);
     }

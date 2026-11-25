@@ -2,6 +2,7 @@
 #include "led_strip_sys.h"
 #include "led_strip_drive.h"
 #include "led_strand_effect.h"
+#include "led_color_store.h"
 #include "one_wire.h"
 #include "WS2812FX.H"
 #include "Adafruit_NeoPixel.H"
@@ -14,22 +15,53 @@ led_state_t led_state; // 全部灯效状态
 
 /* 4 颗 RGB 灯的默认参数：模式、亮度、速度各不相同 */
 static const rgb_light_cfg_t led_rgb_default[LED_LIGHT_NUM] = {
-    {0x1D, 100, 100, {0, 0, 0, 0}}, // 七彩呼吸
-    {0x0A, 75, 80, {0, 0, 0, 0}},   // 七色渐变
-    {0x08, 55, 60, {0, 0, 0, 0}},   // 七色跳变
-    {0x15, 35, 40, {0, 0, 0, 0}},   // 七色频闪
+    {LED_MODE_STATIC, 100, 100, LED_COLOR_CUSTOM},
+    {LED_MODE_GRADUAL_RAINBOW, 75, 80, LED_COLOR_CUSTOM},
+    {LED_MODE_JUMP_RAINBOW, 55, 60, LED_COLOR_CUSTOM},
+    {LED_MODE_FLASH_RAINBOW, 35, 40, LED_COLOR_CUSTOM},
 };
 
-/* 模式编号 0 ~ 6 对应的预设静态色 */
-static const color_t led_static_preset[LED_STATIC_PRESET_NUM] = {
-    {255, 0, 0, 0},   // 红
-    {0, 255, 0, 0},   // 绿
-    {0, 0, 255, 0},   // 蓝
-    {0, 255, 255, 0}, // 青
-    {255, 255, 0, 0}, // 黄
-    {255, 0, 255, 0}, // 紫
-    {0, 0, 0, 255},   // 纯白（走 W 通道，由输出层映射成白光）
+/* 命名色 -> 输出层 RGBW（应用层只认 led_color_t，这里统一转换） */
+static const color_t led_named_color_tbl[LED_COLOR_CUSTOM] = {
+    [LED_COLOR_RED] = {255, 0, 0, 0},
+    [LED_COLOR_GREEN] = {0, 255, 0, 0},
+    [LED_COLOR_BLUE] = {0, 0, 255, 0},
+    [LED_COLOR_CYAN] = {0, 255, 255, 0},
+    [LED_COLOR_YELLOW] = {255, 255, 0, 0},
+    [LED_COLOR_PURPLE] = {255, 0, 255, 0},
+    [LED_COLOR_WHITE] = {0, 0, 0, 255}, // 纯白只点 W 通道
 };
+
+/* 自定义色缓冲区：每颗灯的静态色 + 手机麦律动色，共用这一块 */
+led_color_store_t led_color_store;
+
+color_t led_color_value_get(led_color_t id, u8 light)
+{
+    color_t color = {0, 0, 0, 0};
+
+    if (id <= LED_COLOR_WHITE) {
+        return led_named_color_tbl[id];
+    }
+    if (id == LED_COLOR_CUSTOM) {
+        if (light < LED_LIGHT_NUM) {
+            color = led_color_store.slot[light];
+        }
+        return color;
+    }
+    if (id == LED_COLOR_MUSIC) {
+        return led_color_store.slot[LED_COLOR_MUSIC_SLOT];
+    }
+    return color;
+}
+
+static void led_color_store_set_default(void)
+{
+    memset(&led_color_store, 0, sizeof(led_color_store));
+    led_color_store.slot[LED_COLOR_MUSIC_SLOT].r = 255;
+    led_color_store.slot[LED_COLOR_MUSIC_SLOT].g = 255;
+    led_color_store.slot[LED_COLOR_MUSIC_SLOT].b = 255;
+    led_color_store.slot[LED_COLOR_MUSIC_SLOT].w = 0;
+}
 
 /****************************************************************** 初始化 */
 void led_state_set_default(void)
@@ -37,6 +69,7 @@ void led_state_set_default(void)
     u8 i;
 
     memset(&led_state, 0, sizeof(led_state));
+    led_color_store_set_default();
 
     led_state.on_off = DEVICE_ON;
     led_state.work_mode = LED_WORK_MODE_RGB;
@@ -50,10 +83,9 @@ void led_state_set_default(void)
     led_state.music.mode = 0;
     led_state.music.sensitivity = 85;
     led_state.music.mic_type = PHONE_MIC;
-    led_state.music.rgb = led_color_make(255, 255, 255);
 
     led_state.meteor.on_off = DEVICE_ON;
-    led_state.meteor.mode = 1;
+    led_state.meteor.mode = LED_METEOR_COMET;
     led_state.meteor.speed = 80;
     led_state.meteor.period = 2;
     led_state.meteor.sensitivity = 85;
@@ -116,30 +148,24 @@ void led_rgb_light_apply(u8 light)
 {
     const led_effect_desc_t *desc;
     const led_mode_desc_t *mode_desc;
+    const rgb_light_cfg_t *cfg;
     color_t colors[MAX_NUM_COLORS];
-    u8 color_num;
-    u8 mode;
+    u8 color_num = 1;
     u8 i;
 
     if (light >= LED_LIGHT_NUM) {
         return;
     }
 
-    mode = led_state.rgb[light].mode;
+    cfg = &led_state.rgb[light];
 
-    if (mode < LED_STATIC_PRESET_NUM) {
-        // 预设静态色
+    if (cfg->mode == LED_MODE_STATIC) {
+        // 静态色：统一从颜色表取（命名色 / 自定义色 / 手机麦色）
         desc = led_effect_desc_get(LED_EFFECT_STATIC);
-        colors[0] = led_static_preset[mode];
-        color_num = 1;
-    } else if (mode == LED_MODE_CUSTOM_STATIC) {
-        // app 下发的自定义静态色
-        desc = led_effect_desc_get(LED_EFFECT_STATIC);
-        colors[0] = led_state.rgb[light].static_color;
-        color_num = 1;
+        colors[0] = led_color_value_get(cfg->color, light);
     } else {
-        // 动态模式
-        mode_desc = led_mode_desc_get(mode);
+        // 动态模式：模式表里带固定的颜色池
+        mode_desc = led_mode_desc_get(cfg->mode);
         if (!mode_desc) {
             return;
         }
@@ -151,8 +177,7 @@ void led_rgb_light_apply(u8 light)
     }
 
     led_segment_apply(LED_SEG_RGB_1 + light, light, light, desc,
-                      led_rgb_speed_value(led_state.rgb[light].speed), colors,
-                      color_num);
+                      led_rgb_speed_value(cfg->speed), colors, color_num);
 }
 
 /* 声控模式：4 颗灯跑同一套声控动画，各自的亮度和速度独立 */
@@ -188,10 +213,11 @@ static void led_music_apply(u8 light)
 static void led_phone_mic_apply(u8 light)
 {
     const led_effect_desc_t *desc = led_effect_desc_get(LED_EFFECT_STATIC_MAX);
+    color_t color = led_color_value_get(LED_COLOR_MUSIC, light);
 
     led_segment_apply(LED_SEG_RGB_1 + light, light, light, desc,
-                      led_rgb_speed_value(led_state.rgb[light].speed),
-                      &led_state.music.rgb, 1);
+                      led_rgb_speed_value(led_state.rgb[light].speed), &color,
+                      1);
 }
 
 void led_meteor_apply(void)
@@ -367,9 +393,39 @@ static u8 led_apply_mask_of(u8 light)
     return LED_APPLY_RGB(light);
 }
 
-void led_set_mode(u8 light, u8 mode)
+/* app 模式号 -> 内部模式/颜色；返回 0 表示模式号非法 */
+static u8 led_app_mode_to_internal(u8 app_mode, led_mode_t *mode,
+                                   led_color_t *color)
 {
+    if (app_mode <= (u8)LED_COLOR_WHITE) {
+        // 0 ~ 6：预设静态色
+        *mode = LED_MODE_STATIC;
+        *color = (led_color_t)app_mode;
+        return 1;
+    }
+    if (app_mode == LED_APP_MODE_CUSTOM_STATIC) {
+        // 0xFE：自定义静态色（颜色值由 rgb 指令单独下发）
+        *mode = LED_MODE_STATIC;
+        *color = LED_COLOR_CUSTOM;
+        return 1;
+    }
+    if (app_mode >= LED_MODE_JUMP_RGB && app_mode <= LED_MODE_LAST) {
+        // 0x07 ~ 0x20：动态模式
+        *mode = (led_mode_t)app_mode;
+        return 1;
+    }
+    return 0;
+}
+
+void led_set_mode(u8 light, u8 app_mode)
+{
+    led_mode_t mode;
+    led_color_t color = LED_COLOR_CUSTOM;
     u8 i;
+
+    if (!led_app_mode_to_internal(app_mode, &mode, &color)) {
+        return;
+    }
 
     /* 下发了具体模式，说明要退出声控模式，回到各灯独立模式 */
     led_state.work_mode = LED_WORK_MODE_RGB;
@@ -379,6 +435,9 @@ void led_set_mode(u8 light, u8 mode)
             continue;
         }
         led_state.rgb[i].mode = mode;
+        if (mode == LED_MODE_STATIC) {
+            led_state.rgb[i].color = color;
+        }
     }
 
     led_request_apply(led_apply_mask_of(light));
@@ -426,7 +485,28 @@ void led_set_speed(u8 light, u8 speed)
     }
 }
 
-void led_set_static_color(u8 light, color_t color)
+void led_set_static_color(u8 light, led_color_t color)
+{
+    u8 i;
+
+    if (color > LED_COLOR_WHITE) {
+        return; // 只接受命名色；自定义色走 led_set_static_raw()
+    }
+
+    led_state.work_mode = LED_WORK_MODE_RGB;
+
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        if (!led_is_target(light, i)) {
+            continue;
+        }
+        led_state.rgb[i].mode = LED_MODE_STATIC;
+        led_state.rgb[i].color = color;
+    }
+
+    led_request_apply(led_apply_mask_of(light));
+}
+
+void led_set_static_raw(u8 light, u8 r, u8 g, u8 b, u8 w)
 {
     u8 i;
 
@@ -436,8 +516,13 @@ void led_set_static_color(u8 light, color_t color)
         if (!led_is_target(light, i)) {
             continue;
         }
-        led_state.rgb[i].mode = LED_MODE_CUSTOM_STATIC;
-        led_state.rgb[i].static_color = color;
+        led_color_store.slot[i].r = r;
+        led_color_store.slot[i].g = g;
+        led_color_store.slot[i].b = b;
+        led_color_store.slot[i].w = w;
+
+        led_state.rgb[i].mode = LED_MODE_STATIC;
+        led_state.rgb[i].color = LED_COLOR_CUSTOM;
     }
 
     led_request_apply(led_apply_mask_of(light));
@@ -445,13 +530,54 @@ void led_set_static_color(u8 light, color_t color)
 
 void led_set_white(u8 light, u8 percent)
 {
-    color_t color = {0, 0, 0, 0};
-
     if (percent > 100) {
         percent = 100;
     }
-    color.w = (u8)((u16)percent * 255 / 100);
-    led_set_static_color(light, color);
+    led_set_static_raw(light, 0, 0, 0, (u8)((u16)percent * 255 / 100));
+}
+
+u8 led_get_app_mode(u8 light)
+{
+    const rgb_light_cfg_t *cfg;
+
+    if (light >= LED_LIGHT_NUM) {
+        return 0;
+    }
+
+    cfg = &led_state.rgb[light];
+    if (cfg->mode == LED_MODE_STATIC) {
+        return (cfg->color == LED_COLOR_CUSTOM) ? LED_APP_MODE_CUSTOM_STATIC
+                                                : (u8)cfg->color;
+    }
+    return (u8)cfg->mode;
+}
+
+void led_get_static_rgb(u8 light, u8 *r, u8 *g, u8 *b)
+{
+    u8 w;
+
+    led_get_static_rgbw(light, r, g, b, &w);
+}
+
+void led_get_static_rgbw(u8 light, u8 *r, u8 *g, u8 *b, u8 *w)
+{
+    const rgb_light_cfg_t *cfg;
+    color_t color = {0, 0, 0, 0};
+
+    if (light >= LED_LIGHT_NUM) {
+        *r = *g = *b = *w = 0;
+        return;
+    }
+
+    cfg = &led_state.rgb[light];
+    if (cfg->mode == LED_MODE_STATIC) {
+        color = led_color_value_get(cfg->color, light);
+    }
+
+    *r = color.r;
+    *g = color.g;
+    *b = color.b;
+    *w = color.w;
 }
 
 /**
@@ -480,10 +606,10 @@ void led_meteor_switch(u8 on)
 
 void led_meteor_set_mode(u8 mode)
 {
-    if (mode < 1 || mode > 16) {
+    if (mode < LED_METEOR_COMET || mode > LED_METEOR_SOUND_BURST) {
         return;
     }
-    led_state.meteor.mode = mode;
+    led_state.meteor.mode = (led_meteor_mode_t)mode;
     if (led_state.meteor.on_off == DEVICE_ON) {
         led_request_apply(LED_APPLY_METEOR);
     }
@@ -551,9 +677,12 @@ void led_music_set_sensitivity(u8 sensitivity)
     motor_state.sensitivity = sensitivity;
 }
 
-void led_music_set_phone_color(color_t color)
+void led_music_set_phone_color(u8 r, u8 g, u8 b)
 {
-    led_state.music.rgb = color;
+    led_color_store.slot[LED_COLOR_MUSIC_SLOT].r = r;
+    led_color_store.slot[LED_COLOR_MUSIC_SLOT].g = g;
+    led_color_store.slot[LED_COLOR_MUSIC_SLOT].b = b;
+    led_color_store.slot[LED_COLOR_MUSIC_SLOT].w = 0;
     led_state.work_mode = LED_WORK_MODE_PHONE_MIC;
     led_request_apply(LED_APPLY_ALL);
 }

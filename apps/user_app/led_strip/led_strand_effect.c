@@ -29,68 +29,92 @@ static const led_effect_desc_t led_effect_desc_tbl[LED_EFFECT_NUM] = {
 /* app 的动态模式表：模式编号 0x07 ~ 0x20
    颜色池里的颜色按 RGBW 32bit 存放（w<<24 | r<<16 | g<<8 | b） */
 static const led_mode_desc_t led_mode_desc_tbl[] = {
-    {0x07, LED_EFFECT_JUMP, 3, {BLUE, GREEN, RED}},
-    {0x08, LED_EFFECT_JUMP, 7, {BLUE, GREEN, RED, WHITE, YELLOW, CYAN, PURPLE}},
-    {0x09, LED_EFFECT_GRADUAL, 3, {BLUE, GREEN, RED}},
-    {0x0A,
+    {LED_MODE_JUMP_RGB, LED_EFFECT_JUMP, 3, {BLUE, GREEN, RED}},
+    {LED_MODE_JUMP_RAINBOW,
+     LED_EFFECT_JUMP,
+     7,
+     {BLUE, GREEN, RED, WHITE, YELLOW, CYAN, PURPLE}},
+    {LED_MODE_GRADUAL_RGB, LED_EFFECT_GRADUAL, 3, {BLUE, GREEN, RED}},
+    {LED_MODE_GRADUAL_RAINBOW,
      LED_EFFECT_GRADUAL,
      7,
      {BLUE, GREEN, RED, WHITE, YELLOW, CYAN, PURPLE}},
-    {0x0B, LED_EFFECT_BREATH, 1, {RED}},
-    {0x0C, LED_EFFECT_BREATH, 1, {GREEN}},
-    {0x0D, LED_EFFECT_BREATH, 1, {BLUE}},
-    {0x0E, LED_EFFECT_BREATH, 1, {CYAN}},
-    {0x0F, LED_EFFECT_BREATH, 1, {YELLOW}},
-    {0x10, LED_EFFECT_BREATH, 1, {PURPLE}},
-    {0x11, LED_EFFECT_BREATH, 1, {PURE_WHITE}},
-    {0x12, LED_EFFECT_GRADUAL, 2, {RED, GREEN}},
-    {0x13, LED_EFFECT_GRADUAL, 2, {BLUE, RED}},
-    {0x14, LED_EFFECT_GRADUAL, 2, {GREEN, BLUE}},
-    {0x15, LED_EFFECT_FLASH, 7, {BLUE, GREEN, RED, WHITE, YELLOW, CYAN, PURPLE}},
-    {0x16, LED_EFFECT_FLASH, 1, {RED}},
-    {0x17, LED_EFFECT_FLASH, 1, {GREEN}},
-    {0x18, LED_EFFECT_FLASH, 1, {BLUE}},
-    {0x19, LED_EFFECT_FLASH, 1, {CYAN}},
-    {0x1A, LED_EFFECT_FLASH, 1, {YELLOW}},
-    {0x1B, LED_EFFECT_FLASH, 1, {PURPLE}},
-    {0x1C, LED_EFFECT_FLASH, 1, {PURE_WHITE}},
-    {0x1D,
+    {LED_MODE_BREATH_RED, LED_EFFECT_BREATH, 1, {RED}},
+    {LED_MODE_BREATH_GREEN, LED_EFFECT_BREATH, 1, {GREEN}},
+    {LED_MODE_BREATH_BLUE, LED_EFFECT_BREATH, 1, {BLUE}},
+    {LED_MODE_BREATH_CYAN, LED_EFFECT_BREATH, 1, {CYAN}},
+    {LED_MODE_BREATH_YELLOW, LED_EFFECT_BREATH, 1, {YELLOW}},
+    {LED_MODE_BREATH_PURPLE, LED_EFFECT_BREATH, 1, {PURPLE}},
+    {LED_MODE_BREATH_WHITE, LED_EFFECT_BREATH, 1, {PURE_WHITE}},
+    {LED_MODE_GRADUAL_RED_GREEN, LED_EFFECT_GRADUAL, 2, {RED, GREEN}},
+    {LED_MODE_GRADUAL_BLUE_RED, LED_EFFECT_GRADUAL, 2, {BLUE, RED}},
+    {LED_MODE_GRADUAL_GREEN_BLUE, LED_EFFECT_GRADUAL, 2, {GREEN, BLUE}},
+    {LED_MODE_FLASH_RAINBOW,
+     LED_EFFECT_FLASH,
+     7,
+     {BLUE, GREEN, RED, WHITE, YELLOW, CYAN, PURPLE}},
+    {LED_MODE_FLASH_RED, LED_EFFECT_FLASH, 1, {RED}},
+    {LED_MODE_FLASH_GREEN, LED_EFFECT_FLASH, 1, {GREEN}},
+    {LED_MODE_FLASH_BLUE, LED_EFFECT_FLASH, 1, {BLUE}},
+    {LED_MODE_FLASH_CYAN, LED_EFFECT_FLASH, 1, {CYAN}},
+    {LED_MODE_FLASH_YELLOW, LED_EFFECT_FLASH, 1, {YELLOW}},
+    {LED_MODE_FLASH_PURPLE, LED_EFFECT_FLASH, 1, {PURPLE}},
+    {LED_MODE_FLASH_WHITE, LED_EFFECT_FLASH, 1, {PURE_WHITE}},
+    {LED_MODE_BREATH_RAINBOW,
      LED_EFFECT_BREATH,
      7,
      {BLUE, GREEN, RED, WHITE, YELLOW, CYAN, PURPLE}},
-    {0x1E, LED_EFFECT_BREATH, 1, {BLUE | PURE_WHITE}},
-    {0x1F, LED_EFFECT_GRADUAL, 2, {BLUE, PURE_WHITE}},
-    {0x20, LED_EFFECT_BREATH, 3, {BLUE, PURE_WHITE, BLUE | PURE_WHITE}},
+    {LED_MODE_BREATH_BLUE_WHITE, LED_EFFECT_BREATH, 1, {BLUE | PURE_WHITE}},
+    {LED_MODE_GRADUAL_BLUE_WHITE,
+     LED_EFFECT_GRADUAL,
+     2,
+     {BLUE, PURE_WHITE}},
+    {LED_MODE_BREATH_BLUE_WHITE_MIX,
+     LED_EFFECT_BREATH,
+     3,
+     {BLUE, PURE_WHITE, BLUE | PURE_WHITE}},
 };
 
 /* 流星灯模式表：模式编号 1 ~ 16 */
 static const led_meteor_mode_desc_t led_meteor_mode_desc_tbl[] = {
-    {1, WS2812FX_mode_comet_1_with_max_brightness, FADE_FAST}, // 单流星
-    {2, WS2812FX_mode_comet_1_with_max_brightness, FADE_SLOW}, // 单流星（长尾）
-    {3, WS2812FX_mode_comet_1_with_max_brightness,
+    {LED_METEOR_COMET, WS2812FX_mode_comet_1_with_max_brightness,
+     FADE_FAST}, // 单流星
+    {LED_METEOR_COMET_LONG, WS2812FX_mode_comet_1_with_max_brightness,
+     FADE_SLOW}, // 单流星（长尾）
+    {LED_METEOR_COMET_REVERSE, WS2812FX_mode_comet_1_with_max_brightness,
      FADE_FAST | REVERSE}, // 单流星（反向）
-    {4, WS2812FX_mode_comet_1_with_max_brightness,
+    {LED_METEOR_COMET_LONG_REVERSE, WS2812FX_mode_comet_1_with_max_brightness,
      FADE_SLOW | REVERSE}, // 单流星（反向，长尾）
-    {5, WS2812FX_mode_comet_4_with_max_brightness, NO_OPTIONS}, // 堆积流水
-    {6, meteor_lights_chase_with_max_brightness, NO_OPTIONS},   // 两段追逐
-    {7, meteor_lights_chase_with_max_brightness, REVERSE}, // 两段追逐（反向）
-    {8, meteor_lights_half_flow_with_max_brightness, FADE_MEDIUM}, // 上下半轮流
-    {9, meteor_lights_half_flow_with_max_brightness,
+    {LED_METEOR_COMET_4, WS2812FX_mode_comet_4_with_max_brightness,
+     NO_OPTIONS}, // 堆积流水
+    {LED_METEOR_CHASE, meteor_lights_chase_with_max_brightness,
+     NO_OPTIONS}, // 两段追逐
+    {LED_METEOR_CHASE_REVERSE, meteor_lights_chase_with_max_brightness,
+     REVERSE}, // 两段追逐（反向）
+    {LED_METEOR_HALF_FLOW, meteor_lights_half_flow_with_max_brightness,
+     FADE_MEDIUM}, // 上下半轮流
+    {LED_METEOR_HALF_FLOW_REVERSE, meteor_lights_half_flow_with_max_brightness,
      REVERSE | FADE_MEDIUM}, // 上下半轮流（反向）
-    {10, meteor_lights_single_flow_and_stack_with_max_brightness,
+    {LED_METEOR_SINGLE_FLOW_STACK,
+     meteor_lights_single_flow_and_stack_with_max_brightness,
      NO_OPTIONS}, // 单点流水 + 堆积
-    {11, meteor_lights_single_flow_and_stack_with_max_brightness,
+    {LED_METEOR_SINGLE_FLOW_STACK_REVERSE,
+     meteor_lights_single_flow_and_stack_with_max_brightness,
      REVERSE}, // 单点流水 + 堆积（反向）
-    {12, meteor_lights_stack_flow_with_max_brightness, NO_OPTIONS}, // 堆积流水
-    {13, meteor_lights_stack_flow_with_max_brightness,
+    {LED_METEOR_STACK_FLOW, meteor_lights_stack_flow_with_max_brightness,
+     NO_OPTIONS}, // 堆积流水
+    {LED_METEOR_STACK_FLOW_REVERSE, meteor_lights_stack_flow_with_max_brightness,
      REVERSE}, // 堆积流水（反向）
-    {14, meteor_lights_stack_flow_plus_reverse_with_max_brightness,
-     NO_OPTIONS},                                        // 正向 + 反向堆积流水
-    {15, meteor_with_max_brightness, NO_OPTIONS},        // 声控：单发流星
-    {16, music_meteor3_with_max_brightness, NO_OPTIONS}, // 声控：连发流星
+    {LED_METEOR_STACK_FLOW_BOTH,
+     meteor_lights_stack_flow_plus_reverse_with_max_brightness,
+     NO_OPTIONS}, // 正向 + 反向堆积流水
+    {LED_METEOR_SOUND_COMET, meteor_with_max_brightness,
+     NO_OPTIONS}, // 声控：单发流星
+    {LED_METEOR_SOUND_BURST, music_meteor3_with_max_brightness,
+     NO_OPTIONS}, // 声控：连发流星
 };
 
-const led_effect_desc_t *led_effect_desc_get(u8 effect)
+const led_effect_desc_t *led_effect_desc_get(led_effect_type_t effect)
 {
     if (effect >= LED_EFFECT_NUM) {
         return NULL;
@@ -98,7 +122,7 @@ const led_effect_desc_t *led_effect_desc_get(u8 effect)
     return &led_effect_desc_tbl[effect];
 }
 
-const led_mode_desc_t *led_mode_desc_get(u8 mode)
+const led_mode_desc_t *led_mode_desc_get(led_mode_t mode)
 {
     u8 i;
     for (i = 0; i < ARRAY_SIZE(led_mode_desc_tbl); i++) {
@@ -109,7 +133,7 @@ const led_mode_desc_t *led_mode_desc_get(u8 mode)
     return NULL;
 }
 
-const led_meteor_mode_desc_t *led_meteor_mode_desc_get(u8 mode)
+const led_meteor_mode_desc_t *led_meteor_mode_desc_get(led_meteor_mode_t mode)
 {
     u8 i;
     for (i = 0; i < ARRAY_SIZE(led_meteor_mode_desc_tbl); i++) {
