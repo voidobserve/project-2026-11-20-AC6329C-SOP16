@@ -65,7 +65,7 @@ led_state_t led_state; // 全部灯效状态
 /* 4 颗 RGB 灯的默认参数（当前四颗完全一致，需要"每颗不同"时改这张表）：
    - mode      ：LED_MODE_STATIC，即 app 模式 0，上电先出静态色；
    - brightness：亮度 50（百分比 0 ~ 100）；
-   - speed     ：速度 50（百分比 0 ~ 100，100 最快）；
+   - speed     ：速度 100（百分比 0 ~ 100，100 最快；静态模式下不生效）；
    - color     ：LED_COLOR_CUSTOM，取 led_color_store.slot[i]，默认全 0（灭）。
    首次上电（flash 里没有有效数据）时由 led_state_set_default() 整表拷入。 */
 static const rgb_light_cfg_t led_rgb_default[LED_LIGHT_NUM] = {
@@ -141,9 +141,11 @@ color_t led_color_value_get(led_color_t id, u8 light)
 /**
  * @brief 把自定义色缓冲区恢复成出厂默认
  *
- * 功能：先清零整个 led_color_store（4 颗灯的静态色全为黑），再把手机麦
- *       律动槽 slot[LED_COLOR_MUSIC_SLOT] 置成白色（r=g=b=255、w=0）。
- *       手机麦律动色出厂即白色，之后可用 led_music_set_phone_color() 改写。
+ * 功能：先清零整个 led_color_store，再把 4 颗灯的静态色槽
+ *       slot[0..3] 填成混白（R=G=B=255、W=0），最后把手机麦律动槽
+ *       slot[LED_COLOR_MUSIC_SLOT] 置成白色（r=g=b=255、w=0）。
+ *       配合 led_rgb_default[] 的 LED_MODE_STATIC + 亮度 50，
+ *       上电就是 50% 亮度的混白静态色。
  *
  * @param 无
  * @return 无
@@ -155,7 +157,19 @@ color_t led_color_value_get(led_color_t id, u8 light)
  */
 static void led_color_store_set_default(void)
 {
+    u8 i;
+
     memset(&led_color_store, 0, sizeof(led_color_store));
+
+    /* 4 颗灯的静态色默认是混白：R=G=B=255、W=0（不是纯白 W 通道） */
+    for (i = 0; i < LED_LIGHT_NUM; i++) {
+        led_color_store.slot[i].r = 255;
+        led_color_store.slot[i].g = 255;
+        led_color_store.slot[i].b = 255;
+        led_color_store.slot[i].w = 0;
+    }
+
+    /* 手机麦律动色出厂仍是白色 */
     led_color_store.slot[LED_COLOR_MUSIC_SLOT].r = 255;
     led_color_store.slot[LED_COLOR_MUSIC_SLOT].g = 255;
     led_color_store.slot[LED_COLOR_MUSIC_SLOT].b = 255;
@@ -170,7 +184,7 @@ static void led_color_store_set_default(void)
  *       （见 led_color_store_set_default()），然后逐项填默认值：
  *         - 总开关：开；工作模式：七彩独立（LED_WORK_MODE_RGB）；
  *         - app 当前控制灯：全部（LED_LIGHT_ALL）；上报用总灯数：4；
- *         - 4 颗 RGB 灯：静态色 + 亮度 50 + 速度 50 + 自定义色（默认全黑）；
+ *         - 4 颗 RGB 灯：静态色 + 亮度 50 + 速度 100 + 自定义色（混白）；
  *         - 声控：音乐模式 0、灵敏度 85、手机麦克风；
  *         - 流星灯：开、单流星、速度 80、周期 2s、灵敏度 85；
  *         - 流星灯亮度：100；
@@ -201,7 +215,7 @@ void led_state_set_default(void)
     led_state.active_light = LED_LIGHT_ALL;
     led_state.light_num = LED_LIGHT_NUM;
 
-    /* 4 颗 RGB 灯整表拷默认参数：静态色 + 亮度 50 + 速度 50 + 自定义色 */
+    /* 4 颗 RGB 灯整表拷默认参数：静态色 + 亮度 50 + 速度 100 + 混白自定义色 */
     for (i = 0; i < LED_LIGHT_NUM; i++) {
         led_state.rgb[i] = led_rgb_default[i];
     }

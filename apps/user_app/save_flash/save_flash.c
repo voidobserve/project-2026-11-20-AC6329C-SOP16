@@ -42,7 +42,7 @@
     递增后不需要写迁移代码：旧数据会整体作废、落回默认参数，上电后延时
     存盘一次，flash 里就变成新布局了。
 */
-#define FLASH_LAYOUT_VERSION 3
+#define FLASH_LAYOUT_VERSION 4
 
 /* save_flash_t.size 是 u8，布局不能超过 255 字节（超出会截断导致误判） */
 /*
