@@ -8,7 +8,8 @@
 #pragma pack(1)
 typedef struct
 {
-    u8 header; // 头部（存储格式版本）
+    u8 header; // 头部：FLASH_SAVE_MAGIC
+    u8 size;   // 本结构体的大小，用来判断 flash 里存的是不是同一套布局
     led_state_t led;
     motor_state_t motor;
 } save_flash_t;

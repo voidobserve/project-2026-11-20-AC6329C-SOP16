@@ -41,7 +41,7 @@ typedef struct
     u8 r;
     u8 g;
     u8 b;
-    u8 w; // 本工程没有白色通道的灯珠，w 由输出层映射成白光
+    u8 w; // RGBW 灯珠的白色通道，直通输出（"纯白"只给 w）
 } color_t;
 
 typedef enum
@@ -90,6 +90,10 @@ typedef struct
     u8 speed;       // 速度 0 ~ 100（100 最快）
     u8 period;      // 播放周期，单位秒（2 ~ 20）
     u8 sensitivity; // 声控灵敏度 0 ~ 100
+
+    /* 下面两个是动画库内部用的运行量，app 不直接设置 */
+    u8 mode_cycle;  // 1: 动画跑完一轮；0: 正在跑
+    u16 period_cnt; // 周期计数值，单位 ms（2s ~ 20s）
 } led_meteor_cfg_t;
 
 /* 全部灯效状态（整块存入 flash） */

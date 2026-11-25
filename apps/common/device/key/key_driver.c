@@ -28,7 +28,7 @@
 // #define LOG_CLI_ENABLE
 #include "debug.h"
 
-#include "rf24g_key.h"
+#include "rf24g_key_driver.h"
 
 #define KEY_EVENT_CLICK_ONLY_SUPPORT 0 // 是否支持某些按键只响应单击事件
 
@@ -409,7 +409,7 @@ _notify:
 
         goto _scan_end; // 提前退出
     }
-#endif // RF24GKEY_ENABLE
+#endif
 
 #if RF_433_KEY_ENABLE
     if (KEY_DRIVER_TYPE_RF_433_KEY == scan_para->key_type)
@@ -494,12 +494,6 @@ int key_driver_init(void)
 #if RF24GKEY_ENABLE
     sys_s_hi_timer_add((void *)&rf24g_scan_para, key_driver_scan, rf24g_scan_para.scan_time); // 注册按键扫描定时器
 #endif
-
-#if RF_433_KEY_ENABLE // 在 rf_433_key.h 中配置
-
-    sys_hi_timer_add((void *)&rf_433_key_structure.rf_433_key_para, key_driver_scan, rf_433_key_structure.rf_433_key_para.scan_time); // 注册按键扫描定时器
-
-#endif // #if RF_433_KEY_ENABLE
 
 #if TCFG_IOKEY_ENABLE
     extern const struct iokey_platform_data iokey_data;

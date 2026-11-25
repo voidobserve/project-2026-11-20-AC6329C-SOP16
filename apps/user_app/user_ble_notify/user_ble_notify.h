@@ -6,7 +6,9 @@
 // 发送缓冲区中，一条指令最大的长度：
 #define USER_BLE_NOTIFY_SEND_BUFF_MAX_LEN 30
 // 发送缓冲区中，最大的指令数量：
-#define USER_BLE_NOTIFY_SEND_BUFF_MAX_NUM 30
+// 连接后要一次上报 4 颗灯（每颗 4 帧）+ 设备信息/流星灯/电机等，约 28 帧，
+// 这里留一些余量，避免上报过程中被新指令挤掉
+#define USER_BLE_NOTIFY_SEND_BUFF_MAX_NUM 40
 
 typedef struct
 {

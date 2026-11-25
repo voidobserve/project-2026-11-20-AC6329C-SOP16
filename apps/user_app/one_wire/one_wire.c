@@ -4,7 +4,7 @@
 #include "one_wire.h"
 #include "led_strip_sys.h"
 #include "led_strip_voice.h"
-#include "user_include.h"
+#include "user_config.h"
 
 static volatile u16 send_base_ins = 0;
 u8 motor_period[6] = {

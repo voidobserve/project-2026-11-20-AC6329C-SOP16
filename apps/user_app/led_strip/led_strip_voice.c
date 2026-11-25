@@ -4,7 +4,7 @@
 #include "led_strip_sys.h"
 #include "one_wire.h"
 #include "WS2812FX.H"
-#include "user_include.h"
+#include "user_config.h"
 
 /* 采样相关 */
 #define SOUND_SAMPLE_N    20   // 滑动窗口里的采样点个数

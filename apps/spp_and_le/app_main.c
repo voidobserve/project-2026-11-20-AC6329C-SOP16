@@ -28,7 +28,7 @@
 #define LOG_CLI_ENABLE
 #include "debug.h"
 
-// #include "../../../apps/user_app/rf24g_key/rf24g_key.h"
+// #include "../../../apps/user_app/rf24g_key/rf24g_key_driver.h"
 #include "../../../apps/user_app/one_wire/one_wire.h"
 #include "../../../apps/user_app/led_strip/led_strip_sys.h"
 #include "../../../apps/user_app/led_strip/led_strip_drive.h"
@@ -39,8 +39,8 @@
 #include "../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/ws2812fx_effect.h"
 #include "../../../apps/user_app/ws2812-fx-lib/WS2812FX_C/WS2812FX.h"
 
-#include "rf24g_key.h"
-#include "user_include.h"
+#include "rf24g_key_driver.h"
+#include "user_config.h"
 #include "user_ble_notify.h"
 
 // OS_SEM LED_TASK_SEM;
@@ -464,7 +464,7 @@ static const app_task_item_t app_task_table[] = {
     {"led_task", led_effect_task},
 };
 
-void my_main(void)
+void user_main(void)
 {
     u8 i;
     u8 need_default_save;

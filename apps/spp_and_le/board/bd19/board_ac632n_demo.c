@@ -12,6 +12,7 @@
 #include "user_cfg.h"
 #include "usb/otg.h"
 #include "norflash.h"
+#include "rf24g_key_driver.h"
 
 #define LOG_TAG_CONST       BOARD
 #define LOG_TAG             "[BOARD]"
@@ -316,8 +317,9 @@ static void board_devices_init(void)
     pwm_led_init(&pwm_led_data);
 #endif
 
-#if (TCFG_IOKEY_ENABLE || TCFG_ADKEY_ENABLE || TCFG_IRKEY_ENABLE || TCFG_TOUCH_KEY_ENABLE || RF_433_KEY_ENABLE)
-	key_driver_init();
+#if (TCFG_IOKEY_ENABLE || TCFG_ADKEY_ENABLE || TCFG_IRKEY_ENABLE ||            \
+     TCFG_TOUCH_KEY_ENABLE || RF24GKEY_ENABLE)
+    key_driver_init();
 #endif
 
 #if (!TCFG_CHARGE_ENABLE)

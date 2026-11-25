@@ -7,23 +7,24 @@
 #include "asm/ledc.h"
 
 /* ------------------------- 灯珠/灯带硬件参数 ------------------------- */
-/* 级联的 RGB 灯珠数量（归零码，每颗 24bit） */
+/* 级联的 RGBW 灯珠数量（归零码，每颗 32bit） */
 #define RGB_LIGHT_NUM     4
-#define RGB_BYTES_PER_LED 3
+#define RGB_BYTES_PER_LED 4
 
 /* 流星灯灯珠数量（单色归零码，每颗 8bit） */
 #define METEOR_LED_NUM       12
 #define METEOR_BYTES_PER_LED 1
 
-/* 逻辑像素编号：0 ~ 3 给 RGB 灯，4 起给流星灯。
+/* 逻辑像素编号：0 ~ 3 给 RGBW 灯，4 起给流星灯。
    两条灯带是两条物理数据线，逻辑像素只是软件里的统一编号 */
 #define RGB_PIXEL_NUM      RGB_LIGHT_NUM
 #define METEOR_PIXEL_FIRST RGB_PIXEL_NUM
 #define LED_PIXEL_NUM      (RGB_LIGHT_NUM + METEOR_LED_NUM)
 
-/* RGB 灯珠的通道顺序：送出的第 0/1/2 个字节分别取逻辑像素的哪个通道。
-   默认 WS2812B 为 GRB，若实物是别的顺序，在初始化时改 rgb_light_order[] 即可 */
-#define RGB_LIGHT_ORDER_DEFAULT {1, 0, 2} /* G, R, B */
+/* RGBW 灯珠的通道顺序：送出的第 0/1/2/3 个字节分别取逻辑像素的哪个通道。
+   默认 WS2812B-RGBW / SK6812-RGBW 为 GRBW，若实物是别的顺序，在初始化时改
+   rgb_light_order[] 即可 */
+#define RGB_LIGHT_ORDER_DEFAULT {1, 0, 2, 3} /* G, R, B, W */
 extern u8 rgb_light_order[RGB_BYTES_PER_LED];
 
 /* 两个 ledc 控制器的编号 */

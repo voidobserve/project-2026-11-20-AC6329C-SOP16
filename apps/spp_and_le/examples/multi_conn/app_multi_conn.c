@@ -92,9 +92,9 @@ static void multi_app_start()
 #endif
 
 
-    extern void my_main(void);
+    extern void user_main(void);
 
-    my_main();
+    user_main();
 
     /* 按键消息使能 */
     sys_key_event_enable();

@@ -2,7 +2,7 @@
 <CodeBlocks_project_file>
 	<FileVersion major="1" minor="6" />
 	<Project>
-		<Option title="世纪光电-RGBW+流星灯,Auto Light" />
+		<Option title="世纪光电-Auto Light+流星灯+电机" />
 		<Option compiler="q32s_lto_compiler" />
 		<Build>
 			<Target title="Release">
@@ -913,10 +913,18 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../../../user_app/protocol/app_protocol.h" />
-		<Unit filename="../../../user_app/rf24g_key/rf24g_key.c">
+		<Unit filename="../../../user_app/protocol/app_protocol_handler.c">
 			<Option compilerVar="CC" />
 		</Unit>
-		<Unit filename="../../../user_app/rf24g_key/rf24g_key.h" />
+		<Unit filename="../../../user_app/protocol/app_protocol_handler.h" />
+		<Unit filename="../../../user_app/rf24g_key/rf24g_key_driver.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../user_app/rf24g_key/rf24g_key_driver.h" />
+		<Unit filename="../../../user_app/rf24g_key/rf24g_key_handler.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../user_app/rf24g_key/rf24g_key_handler.h" />
 		<Unit filename="../../../user_app/save_flash/save_flash.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -925,7 +933,7 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../../../user_app/user_ble_notify/user_ble_notify.h" />
-		<Unit filename="../../../user_app/user_include.h" />
+		<Unit filename="../../../user_app/user_config.h" />
 		<Unit filename="../../../user_app/ws2812-fx-lib/Adafruit_NeoPixel_C/Adafruit_NeoPixel.H" />
 		<Unit filename="../../../user_app/ws2812-fx-lib/Adafruit_NeoPixel_C/adafruit_typedef.h" />
 		<Unit filename="../../../user_app/ws2812-fx-lib/Adafruit_NeoPixel_C/neo_pixel.c">

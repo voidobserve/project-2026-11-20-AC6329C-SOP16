@@ -31,14 +31,15 @@ Adafruit_NeoPixel_updateLength()和Adafruit_NeoPixel_updateType()函数要谨慎
 
  */
 
-#define SYS_MAX_LED_NUMBER 300
+/* 逻辑像素数量 × 每像素 4 字节（RGBW，仅内部缓冲用，真实输出见 ws281x_show） */
+#define SYS_PIXEL_BUF_SIZE (LED_PIXEL_NUM * 4)
 
 /*-------------------------------variable-------------------------------*/
 static uint16_t numLEDs;  ///< Number of RGB LEDs in strip
 static uint16_t numBytes; ///< Size of 'pixels' buffer below
 // static int16_t           pin;        ///< Output pin number (-1 if not yet set)
 static uint8_t brightness;                 ///< Strip brightness 0-255 (stored as +1)
-static uint8_t pixels[SYS_MAX_LED_NUMBER]; ///< Holds LED color values (3 or 4 bytes each)   配置RAM大小
+static uint8_t pixels[SYS_PIXEL_BUF_SIZE]; ///< Holds LED color values (4 bytes each)
 static uint8_t rOffset;                    ///< Red index within each 3- or 4-byte pixel
 static uint8_t gOffset;                    ///< Index of green byte
 static uint8_t bOffset;                    ///< Index of blue byte
@@ -53,16 +54,18 @@ void ws281x_init()
 {
 }
 
-static volatile u8 buf[SYS_MAX_LED_NUMBER * 3] __attribute((aligned(4))); // 使用中断实现效果时，必须需要全局变量SYS_MAX_LED_NUMBER*3
 
 /**
  * @brief 把逻辑像素缓冲拆成两条灯带的输出数据
  *
- *   逻辑像素 0 ~ 3       -> 4 颗级联 RGB 灯（每颗 3 字节），走 LEDC1
+ *   逻辑像素 0 ~ 3       -> 4 颗级联 RGBW 灯（每颗 4 字节），走 LEDC1
  *   逻辑像素 4 ~ 15      -> 12 颗单色流星灯（每颗 1 字节），走 LEDC0
  *
  * 每颗灯的亮度在这里做一次缩放：动画本身都按"满亮度"运算，
  * 这样同一套动画函数可以给不同亮度的灯复用，且不影响淡出/呼吸的算法。
+ *
+ * RGBW 灯的 R/G/B/W 四个通道全部直通：协议里的"纯白"只给 W 通道，
+ * 由灯珠的 W 灯珠发白光；"混白"给 R=G=B，由三色混出白光。
  *
  * @param pixels_pattern 逻辑像素缓冲（RGBW 4 字节/像素）
  * @param pattern_size   缓冲大小（字节）
@@ -75,32 +78,22 @@ void ws281x_show(unsigned char *pixels_pattern, unsigned short pattern_size)
     static u8 meteor_buf[METEOR_LED_NUM] __attribute__((aligned(4)));
 
     u16 bytes_per_pixel = pattern_size / LED_PIXEL_NUM;
-    const u8 channels[3] = {rOffset, gOffset, bOffset}; // 逻辑通道 R/G/B
-    u8 color[3];
+    /* 逻辑通道顺序 R/G/B/W，灯珠实际顺序由 rgb_light_order[] 决定 */
+    const u8 channels[RGB_BYTES_PER_LED] = {rOffset, gOffset, bOffset,
+                                            wOffset};
     u8 bright;
     u8 i, ch;
     u8 *p;
 
-    /* 4 颗 RGB 灯 */
+    /* 4 颗 RGBW 灯 */
     for (i = 0; i < RGB_LIGHT_NUM; i++) {
         p = pixels_pattern + (u32)i * bytes_per_pixel;
-        color[0] = p[channels[0]];
-        color[1] = p[channels[1]];
-        color[2] = p[channels[2]];
-
-        /* 协议里的"纯白光"是只给 W 通道（w=255, rgb=0），
-           RGB 灯珠没有 W 通道，这里映射成白光 */
-        if (color[0] == 0 && color[1] == 0 && color[2] == 0 &&
-            p[wOffset] != 0) {
-            color[0] = color[1] = color[2] = p[wOffset];
-        }
-
         bright = led_rgb_brightness_scale(i);
 
         /* 按灯珠要求的通道顺序输出 */
         for (ch = 0; ch < RGB_BYTES_PER_LED; ch++) {
             rgb_buf[i * RGB_BYTES_PER_LED + ch] =
-                led_dim_byte(color[rgb_light_order[ch]], bright);
+                led_dim_byte(p[channels[rgb_light_order[ch]]], bright);
         }
     }
     led_strip_send_rgb(rgb_buf, RGB_LIGHT_NUM);

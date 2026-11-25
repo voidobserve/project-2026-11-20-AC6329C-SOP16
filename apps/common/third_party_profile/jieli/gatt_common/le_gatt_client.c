@@ -41,7 +41,7 @@
 #define LOG_CLI_ENABLE
 #include "debug.h"
 
-#include "rf24g_key.h"
+#include "rf24g_key_driver.h"
 
 #if TCFG_USER_BLE_ENABLE && CONFIG_BT_GATT_COMMON_ENABLE
 
@@ -1151,20 +1151,9 @@ static bool __resolve_adv_report(adv_report_t *report_pt, u16 len)
         // printf("===============^");
 
 #if RF24GKEY_ENABLE
-        rf24g_scan(adv_data_pt);
-        // {
-        //     // rf24g_ins_t *p = (rf24g_ins_t *) adv_data_pt;
-        //     // if(p->header1 == HEADER1 && p->header2 == HEADER2)
-        //     // {
-        //     //     printf_buf(pBuf,sizeof(rf24g_ins_t));
-        //     // }
-        // }
-        // if (adv_data_pt[0] == 0xDC && adv_data_pt[1] == 0xDC)
-        // {
-        //     printf_buf(adv_data_pt, length - 1);
-        // }
-
-#endif // RF24GKEY_ENABLE
+        extern void rf24g_scan(adv_report_t *recv_buff, u16 len);
+        rf24g_scan(report_pt, len);  
+#endif  
 
         switch (ad_type)
         {

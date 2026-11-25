@@ -5,8 +5,16 @@
 #include "led_strip_sys.h"
 #include "one_wire.h"
 
-/* 存储格式版本：结构体布局变化时必须改这个值，否则读到的会是错位的数据 */
-#define FLASH_SAVE_MAGIC 0xC6
+#define FLASH_SAVE_MAGIC 0xC5
+
+/*
+    说明：flash 里存的布局可能和当前固件不一致（例如旧设备升级到新固件）。
+    syscfg_read() 返回的是"实际读到的长度"，旧数据比新结构体长时会被截断成
+    新结构体大小，只看长度判断会误判成有效数据。所以结构体里再存一份
+    sizeof(save_flash_t) 作为布局标记：布局一变化（字段增加/减少/类型改变）
+    这个值就跟着变，旧数据会被判定为无效，直接落回默认参数（默认覆盖）。
+*/
+#define FLASH_LAYOUT_SIZE ((u8)sizeof(save_flash_t))
 
 static volatile u16 time_count_down = 0; // 存放当前的倒计时
 static volatile u8 flag_is_enable_count_down = 0;
@@ -30,9 +38,11 @@ u8 read_flash_device_status_init(void)
         memset((u8 *)&save_data, 0, sizeof(save_flash_t));
     }
 
-    if (save_data.header != FLASH_SAVE_MAGIC) {
-        // 第一次上电（或存储格式变了），用默认参数
+    if (save_data.header != FLASH_SAVE_MAGIC ||
+        save_data.size != FLASH_LAYOUT_SIZE) {
+        // 第一次上电，或者 flash 里是旧布局的数据：用默认参数
         save_data.header = FLASH_SAVE_MAGIC;
+        save_data.size = FLASH_LAYOUT_SIZE;
         led_state_set_default();
         need_default = 1;
     } else {
@@ -82,6 +92,7 @@ void save_user_data_area3(void)
     int ret = 0;
 
     save_data.header = FLASH_SAVE_MAGIC; // 表示数据有效
+    save_data.size = FLASH_LAYOUT_SIZE;
 
     memcpy((u8 *)(&save_data.led), (u8 *)(&led_state), sizeof(led_state_t));
     memcpy((u8 *)(&save_data.motor), (u8 *)(&motor_state),

@@ -1,5 +1,5 @@
-#ifndef __RF24G_KEY_H__
-#define __RF24G_KEY_H__
+#ifndef __RF24G_KEY_DRIVER_H__
+#define __RF24G_KEY_DRIVER_H__
 
 #include "includes.h"
 
@@ -237,37 +237,13 @@ enum
 
     0x53 0x4A
     对应 ASCII 的"SJ"
+
+    旧版的格式头是 0xDC DC
 */
-#define REMOTE_TYPE_28KEY_HEADER_1 0x53
-#define REMOTE_TYPE_28KEY_HEADER_2 0x4A
-
-typedef struct
-{
-#if 1 // 803 2.4G遥控器 数据包：
-
-    u8 header1;
-    u8 header2;
-
-    u8 key_val;      // 键值
-    u8 fix_val_1;    // 固定值
-    u8 fix_val_2;    // 固定值
-    u8 fix_val_3;    // 固定值
-    u8 dynamic_code; // 滚动码
-
-    // u8 fix_val_4; // 固定值
-
-#endif
-
-} rf24g_recv_info_t; // 指令数据
-
-// 给【指向遥控器按键事件处理函数的指针类型】起别名
-typedef void (*rf24_key_handle_func_t)(void);
+#define REMOTE_TYPE_28KEY_HEADER_1 0xDC
+#define REMOTE_TYPE_28KEY_HEADER_2 0xDC
 
 extern volatile struct key_driver_para rf24g_scan_para;
-extern volatile u8 rf24g_key_driver_value;
-extern volatile u8 rf24g_key_driver_event;
-extern const rf24_key_handle_func_t
-    rf24_28keys_handle_func_buff[RF24G_28_KEY_EVENT_MAX];
 
 void rf24_key_handle(void);
 
