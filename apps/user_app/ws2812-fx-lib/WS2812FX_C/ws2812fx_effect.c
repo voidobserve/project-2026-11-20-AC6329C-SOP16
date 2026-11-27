@@ -3775,10 +3775,14 @@ u16 colorful_lights_sound_gradual_max_brightness(void)
  */
 u16 colorful_lights_sound_breath_max_brightness(void)
 {
-    static uint32_t color1;
+    /* 4 颗灯同时跑声控呼吸，当前颜色必须按段独立，否则后一颗灯换色会把
+       前面几颗灯的颜色一起改掉 */
+    static uint32_t color1[LED_SEG_NUM];
+    u8 seg = WS2812FX_current_seg_index();
+
     if (get_sound_triggered_by_colorful_lights())
     {
-        color1 = WS2812FX_color_wheel(_seg_rt->aux_param);
+        color1[seg] = WS2812FX_color_wheel(_seg_rt->aux_param);
         _seg_rt->aux_param += 5;
 
         _seg_rt->counter_mode_step = 1;
@@ -3788,7 +3792,7 @@ u16 colorful_lights_sound_breath_max_brightness(void)
     if (lum > 255)
         lum = 511 - lum; // lum = 0 -> 255 -> 0
 
-    uint32_t color = WS2812FX_color_blend(0, color1, lum);
+    uint32_t color = WS2812FX_color_blend(0, color1[seg], lum);
     Adafruit_NeoPixel_fill_with_max_brightness(color, _seg->start, _seg_len);
     if (_seg_rt->counter_mode_step != 0)
     {
@@ -4099,9 +4103,12 @@ u16 colorful_lights_gradual(void)
 
 #endif
 
-    static uint8_t index;
-    static uint32_t cur_color;
-    static uint32_t dest_color;
+    /* 同上：渐变状态必须按段独立。4 颗灯可能同时跑渐变，用函数级 static
+       会让颜色索引/两端颜色互相踩，换一颗灯的模式时其他灯跳色。 */
+    static uint8_t index[LED_SEG_NUM];
+    static uint32_t cur_color[LED_SEG_NUM];
+    static uint32_t dest_color[LED_SEG_NUM];
+    u8 seg = WS2812FX_current_seg_index();
     int lum = _seg_rt->counter_mode_step;
     if (lum > 255)
     {
@@ -4111,30 +4118,30 @@ u16 colorful_lights_gradual(void)
     if (_seg_rt->aux_param == 0)
     {
         _seg_rt->aux_param = 1;
-        index = 0;
-        dest_color = _seg->colors[index]; // index == 0，目标颜色
-        index++;
-        cur_color = _seg->colors[index]; // index == 1 起始颜色
+        index[seg] = 0;
+        dest_color[seg] = _seg->colors[index[seg]]; // index == 0，目标颜色
+        index[seg]++;
+        cur_color[seg] = _seg->colors[index[seg]]; // index == 1 起始颜色
     }
 
-    uint32_t color = WS2812FX_color_blend(dest_color, cur_color, lum);
+    uint32_t color = WS2812FX_color_blend(dest_color[seg], cur_color[seg], lum);
 
     Adafruit_NeoPixel_fill(color, _seg->start, _seg_len);
 
     if (_seg_rt->counter_mode_step == 256)
     {
-        index++;
-        index %= _seg->c_n;
-        dest_color = _seg->colors[index];
+        index[seg]++;
+        index[seg] %= _seg->c_n;
+        dest_color[seg] = _seg->colors[index[seg]];
     }
 
     _seg_rt->counter_mode_step++;
     if (_seg_rt->counter_mode_step > 511)
     {
         _seg_rt->counter_mode_step = 0;
-        index++;
-        index %= _seg->c_n;
-        cur_color = _seg->colors[index];
+        index[seg]++;
+        index[seg] %= _seg->c_n;
+        cur_color[seg] = _seg->colors[index[seg]];
 
         SET_CYCLE;
     }
@@ -4155,7 +4162,11 @@ u16 colorful_lights_breathing(void)
     // static u32 last_sys_time = 0;
     // extern u32 sys_time_get(void);
 
-    static u32 dest_color = BLACK; // 目标颜色
+    /* 多颗灯可能同时在呼吸：颜色 / 亮度 / 累计步长都必须按段独立。否则后一颗灯
+       第一次进入时会把共享状态清 0，前面几颗灯当场变黑再重新渐亮——看起来就是
+       "改一个灯的模式，其他灯闪一下"。下标 = 当前段号（0 ~ LED_SEG_NUM-1）。 */
+    static u32 dest_color[LED_SEG_NUM];    // 每段的目标颜色
+    u8 seg = WS2812FX_current_seg_index(); // 当前段号，本函数每次调用取一次
     /*
         每个步骤用时至少10ms，因为ws2812fx_service() 10ms调用一次
 
@@ -4184,8 +4195,8 @@ u16 colorful_lights_breathing(void)
     // u16 step = 0; // 步长
     // step = 512 * 10 / _seg->speed;
 
-    static volatile u32 temp_step = 0;  // 累计放大了1000倍的步长，超过1000后，才执行动画的下一步骤
-    static volatile u16 brightness = 0; // 亮度值
+    static u32 temp_step[LED_SEG_NUM];  // 每段的累计步长（放大 1000 倍）
+    static u16 brightness[LED_SEG_NUM]; // 每段的亮度 0 ~ 255
     u32 step = 0;                       // 步长（放大了1000倍）
     // step = ((u32)LED_FULL_BRIGHTNESS + 1) * 10 * 1000 / _seg->speed;
     step = ((u32)LED_FULL_BRIGHTNESS + 1) * 10 * 1000 / _seg->speed;
@@ -4199,20 +4210,20 @@ u16 colorful_lights_breathing(void)
             如果是第一次进入，设置默认颜色
             当前颜色为黑色，向目标颜色渐变（看起来像呼吸渐亮）
         */
-        dest_color = _seg->colors[_seg_rt->aux_param];
-        // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
-        brightness = 0;
-        temp_step = 0;
+        dest_color[seg] = _seg->colors[_seg_rt->aux_param];
+        // dest_color[seg] = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
+        brightness[seg] = 0;
+        temp_step[seg] = 0;
         // Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
     }
 
-    temp_step += step;
-    if (temp_step >= 1000)
+    temp_step[seg] += step;
+    if (temp_step[seg] >= 1000)
     {
         // 有可能单次的步长会超过1000，这里用循环来逐个递减
         while (1)
         {
-            if (temp_step < 1000)
+            if (temp_step[seg] < 1000)
             {
                 break;
             }
@@ -4222,19 +4233,20 @@ u16 colorful_lights_breathing(void)
                 brightness 变化范围： 0 -> brightness -> 0
             */
             _seg_rt->counter_mode_step++;
-            if (temp_step >= 1000)
+            if (temp_step[seg] >= 1000)
             {
-                temp_step -= 1000;
+                temp_step[seg] -= 1000;
             }
             else
             {
-                temp_step = 0;
+                temp_step[seg] = 0;
             }
 
-            brightness = _seg_rt->counter_mode_step;
-            if (brightness > (u16)LED_FULL_BRIGHTNESS)
+            brightness[seg] = _seg_rt->counter_mode_step;
+            if (brightness[seg] > (u16)LED_FULL_BRIGHTNESS)
             {
-                brightness = ((u16)LED_FULL_BRIGHTNESS * 2) - brightness;
+                brightness[seg] =
+                    ((u16)LED_FULL_BRIGHTNESS * 2) - brightness[seg];
             }
 
             /*
@@ -4244,8 +4256,8 @@ u16 colorful_lights_breathing(void)
             if (_seg_rt->counter_mode_step >= ((u32)LED_FULL_BRIGHTNESS * 2))
             {
                 _seg_rt->counter_mode_step = 0;
-                temp_step = 0;
-                brightness = 0;
+                temp_step[seg] = 0;
+                brightness[seg] = 0;
 
                 _seg_rt->aux_param += 1; // 切换颜色数组 _seg->colors[] 中的下一个颜色
                 if (_seg_rt->aux_param >= _seg->c_n)
@@ -4253,9 +4265,9 @@ u16 colorful_lights_breathing(void)
                     _seg_rt->aux_param = 0;
                 }
 
-                dest_color = _seg->colors[_seg_rt->aux_param];
+                dest_color[seg] = _seg->colors[_seg_rt->aux_param];
                 // Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len); // 防止动画最后没有熄灭灯光
-                // dest_color = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
+                // dest_color[seg] = WS2812FX_color_blend(BLACK, _seg->colors[_seg_rt->aux_param], (u8)LED_FULL_BRIGHTNESS);
 
                 // printf("__LINE__ %d\n", __LINE__);
                 SET_CYCLE;
@@ -4263,7 +4275,7 @@ u16 colorful_lights_breathing(void)
         }
     }
 
-    u32 color = WS2812FX_color_blend(BLACK, dest_color, (u8)brightness);
+    u32 color = WS2812FX_color_blend(BLACK, dest_color[seg], (u8)brightness[seg]);
     Adafruit_NeoPixel_fill(color, _seg->start, _seg_len);
 
     // printf("brightness %u\n", (u16)brightness); //

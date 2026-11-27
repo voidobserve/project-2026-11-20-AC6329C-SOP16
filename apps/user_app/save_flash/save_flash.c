@@ -14,7 +14,7 @@
 
     数据流：
         上电: read_flash_device_status_init()
-                -> 校验 header/version/size
+                -> 校验 header
                 -> 校验通过: memcpy 到 led_state / led_color_store / motor_state
                 -> 校验失败: led_state_set_default() 用默认参数，返回 1
         运行: 状态一变就投递 MSG_USER_SAVE_INFO
@@ -32,42 +32,10 @@
 #define FLASH_SAVE_MAGIC 0xC5
 /* 布局版本：字段含义/类型变化时递增，旧数据自动回默认值 */
 /*
-    升级规则（和 save_flash.h 里的说明配套）：
-      - 只是增删字段、或字段类型宽度变了、导致 sizeof(save_flash_t) 变化：
-        size 字段会自动变，旧数据已经能被识别成无效，version 可以不改；
-        但为了日志里能一眼看出"是哪一版布局"，建议一并递增。
-      - 字段的语义变了但总大小没变（例如 brightness 从 0~255 改成 0~100、
-        枚举编号重排、颜色 ID 含义调整）：必须把本宏加 1，否则旧值会被
-        当成新语义直接使用，导致亮度/颜色错乱。
-    递增后不需要写迁移代码：旧数据会整体作废、落回默认参数，上电后延时
-    存盘一次，flash 里就变成新布局了。
+    有效性判断：只看 header（FLASH_SAVE_MAGIC）。升级流程每次都整片擦除
+    flash，不存在旧布局被新固件读到的情况，所以不再存布局版本号和结构体
+    长度；flash 里没有 magic 就落回默认参数。
 */
-#define FLASH_LAYOUT_VERSION 4
-
-/* save_flash_t.size 是 u8，布局不能超过 255 字节（超出会截断导致误判） */
-/*
-    编译期断言：sizeof(save_flash_t) <= 255 时数组长度为 1（合法），
-    否则为 -1（非法长度，直接编译报错）。这样一旦有人往结构体里加字段
-    把布局撑过 255 字节，会在编译阶段就被拦住，而不是等到运行时 size
-    被截断、新旧数据互相误判。
-*/
-typedef char save_flash_layout_size_check[(sizeof(save_flash_t) <= 255) ? 1
-                                                                      : -1];
-
-/*
-    说明：flash 里存的布局可能和当前固件不一致（例如旧设备升级到新固件）。
-    syscfg_read() 返回的是"实际读到的长度"，旧数据比新结构体长时会被截断成
-    新结构体大小，只看长度判断会误判成有效数据。所以结构体里再存一份
-    sizeof(save_flash_t) 作为布局标记：布局一变化（字段增加/减少/类型改变）
-    这个值就跟着变，旧数据会被判定为无效，直接落回默认参数（默认覆盖）。
-*/
-/*
-    补充：正因为"读长度会被截断"，所以不能只靠 ret == sizeof(save_flash_t)
-    来判断数据有效性——那只能过滤"没写满"的情况。真正的有效性判断统一放在
-    下面 read_flash_device_status_init() 里对 header/version/size 三个字段的
-    组合校验上，长度检查只负责把读失败/读短的情况先清干净。
-*/
-#define FLASH_LAYOUT_SIZE ((u8)sizeof(save_flash_t))
 
 /* 存盘倒计时剩余值，单位：10ms（初值 = DELAY_SAVE_FLASH_TIMES / 10 = 300，
    也就是 3 秒）。
@@ -100,6 +68,8 @@ volatile save_flash_t save_data;
  *         motor_state_set_default()，所以三块内容一起回到出厂默认；它只改
  *         软件状态、不碰硬件输出（真正的出图在 led_strip_init()）；
  *       - 无论成功失败都会把 led_state.on_off 强制设为 DEVICE_ON（上电总是开灯）；
+ *       - 无论成功失败都会把 led_state.meteor_brightness 同步成第 1 颗灯的亮度：
+ *         流星灯与七彩灯共用一个亮度值，老固件存下的 100% 要跟着七彩灯走；
  *       - 不投递消息、不请求重绘（led_strip_init() 之后才由灯效线程出图）。
  *
  * @return 1：flash 里没有可用数据，本次用的是默认参数，调用者应安排一次存盘；
@@ -121,20 +91,11 @@ u8 read_flash_device_status_init(void)
         memset((u8 *)&save_data, 0, sizeof(save_flash_t));
     }
 
-    /* 三重校验，任一不匹配都认为 flash 里的数据不能用：
-         header  : 是否被本模块写过（区分空白/被踩过的 flash）
-         version : 字段语义是否还是当前固件认识的那一版
-         size    : 结构布局（字段增删/宽度变化）是否一致
-       注意这里是"或"的关系：只要有一条对不上，就整条记录作废。 */
-    if (save_data.header != FLASH_SAVE_MAGIC ||
-        save_data.version != FLASH_LAYOUT_VERSION ||
-        save_data.size != FLASH_LAYOUT_SIZE) {
-        // 第一次上电，或者 flash 里是旧布局的数据：用默认参数
-        /* 先把三个自描述字段按当前固件补齐，这样即使本次不立刻存盘，
-           save_data 也已经是一份"当前布局"的合法快照。 */
+    /* 只看 header：是不是本模块写过的数据（区分空白/被踩过的 flash）。
+       升级流程每次整片擦除，不存在"旧布局"要识别的问题。 */
+    if (save_data.header != FLASH_SAVE_MAGIC) {
+        // 第一次上电，或者 flash 里没有有效数据：用默认参数
         save_data.header = FLASH_SAVE_MAGIC;
-        save_data.version = FLASH_LAYOUT_VERSION;
-        save_data.size = FLASH_LAYOUT_SIZE;
         /* 灯效部分用默认值（不碰硬件输出，真正的出图在 led_strip_init()）。
            led_state_set_default() 内部会 memset led_state，并连带把
            led_color_store 重置为默认色表、调用 motor_state_set_default()
@@ -145,11 +106,8 @@ u8 read_flash_device_status_init(void)
            "默认参数"分支。 */
         need_default = 1;
     } else {
-        /* 校验通过：把 flash 里的三块状态分别拷回运行时全局变量。
-           用 memcpy 而不是整体赋值 save_data = xxx，是为了让"读 flash 的缓冲"
-           和"运行时状态"保持解耦：缓冲里带着 header/version/size，不能污染
-           业务结构体。三块各自 memcpy 的长度都用 sizeof(运行时类型)，
-           由于前面已校验过 size，这里长度必然一致。 */
+        /* 把 flash 里的三块状态分别拷回运行时全局变量；memcpy 让"读 flash
+           的缓冲"和"运行时状态"保持解耦（缓冲里还带着 header）。 */
         memcpy((u8 *)(&led_state), (u8 *)(&save_data.led), sizeof(led_state_t));
         memcpy((u8 *)(&led_color_store), (u8 *)(&save_data.colors),
                sizeof(led_color_store_t));
@@ -162,6 +120,11 @@ u8 read_flash_device_status_init(void)
        产品要求"插电即亮"，用户不需要再按一次开关。
        注意这句在 else 分支之后，所以它会覆盖刚从 flash 恢复的 on_off。 */
     led_state.on_off = DEVICE_ON;
+
+    /* 流星灯与七彩灯共用同一个亮度值：老固件把 meteor_brightness 存成 100%，
+       升级后要和七彩灯一致，这里统一成第 1 颗灯的亮度（之后由
+       led_set_brightness() 同步更新）。放在默认/恢复分支之后，两条路径都生效。 */
+    led_state.meteor_brightness = led_state.rgb[0].brightness;
 
     return need_default;
 }
@@ -217,11 +180,11 @@ u8 save_user_data_time_count_down(void)
  *       绝对不要在 10ms 定时器/中断里调用：syscfg_write 会擦写 flash，耗时
  *       且可能阻塞，放在定时器里会拖垮灯效并可能触发看门狗。
  * @note 副作用：
- *       - 修改全局 save_data（写入 header/version/size 和三块状态快照）；
+ *       - 修改全局 save_data（写入 header 和三块状态快照）；
  *       - os_time_dly(1) 让出 CPU 一拍，给其他任务运行机会，防止写 flash
  *         期间看门狗复位；
  *       - 真正写 flash（syscfg_write，区域 3）；掉电发生在写入过程中时，
- *         记录可能不完整，下次上电会被 header/size 校验识别为无效并回默认值；
+ *         记录可能不完整，下次上电会被 header 校验识别为无效并回默认值；
  *       - 打印调试信息（printf）。
  *       不投递消息、不请求重绘；写完后 led_state 等运行时状态不受影响。
  *
@@ -233,8 +196,6 @@ void save_user_data_area3(void)
     int ret = 0;
 
     save_data.header = FLASH_SAVE_MAGIC; // 表示数据有效
-    save_data.version = FLASH_LAYOUT_VERSION;
-    save_data.size = FLASH_LAYOUT_SIZE;
 
     /* 先把当前运行时状态整体快照到 save_data，形成一份"同一时刻"的完整记录。
        顺序：灯效 -> 自定义色表 -> 电机。

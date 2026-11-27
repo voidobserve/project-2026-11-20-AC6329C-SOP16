@@ -9,9 +9,9 @@
  * 层次：效果描述层实现（三张模式表 + 颜色工具 + 段配置接口）
  *
  * 三张表把"app 下发的模式号"翻译成 WS2812FX 的"动画函数 + 段选项"：
- *   led_effect_desc_tbl[]      效果类型(12 项) -> 动画函数
- *   led_mode_desc_tbl[]        RGB 动态模式 0x07~0x20 -> 动画 + 颜色池
- *   led_meteor_mode_desc_tbl[] 流星灯模式 1~16 -> 动画 + 段选项
+ *   led_effect_cfg_tbl[]      效果类型(12 项) -> 动画函数
+ *   led_mode_cfg_tbl[]        RGB 动态模式 0x07~0x20 -> 动画 + 颜色池
+ *   led_meteor_mode_cfg_tbl[] 流星灯模式 1~16 -> 动画 + 段选项
  *
  * 表都是 const，放在 flash 里，运行时不改写；查询接口只返回只读指针。
  * 真正写 WS2812FX 段的只有文件末尾两个接口，且只能在灯效线程里调用。
@@ -33,7 +33,7 @@
  *   所以这两项对本工程观感没有实际影响，保留原值只为与动画库用法一致。
  * LED_EFFECT_OFF 用 colorful_lights_effect_close()，
  *   它只把像素刷黑，不改段参数，所以关灯后仍能保留原来的模式配置。 */
-static const led_effect_desc_t led_effect_desc_tbl[LED_EFFECT_NUM] = {
+static const led_effect_cfg_t led_effect_cfg_tbl[LED_EFFECT_NUM] = {
     /* 静态色：整段固定显示颜色池第 1 个颜色（app 模式 0~6 / 0xFE 走这里） */
     [LED_EFFECT_STATIC] = {colorful_lights_static, NO_OPTIONS},
     /* 频闪：颜色池里的颜色按固定节拍亮/灭交替 */
@@ -96,7 +96,7 @@ static const led_effect_desc_t led_effect_desc_tbl[LED_EFFECT_NUM] = {
  *   0x15 ~ 0x1C      频闪：颜色快速亮灭（七彩/单色）
  *   0x1D             七色呼吸：颜色在呼吸的同时轮换
  *   0x1E ~ 0x20      蓝白系：蓝白呼吸 / 蓝白渐变 / 蓝(白)三色呼吸 */
-static const led_mode_desc_t led_mode_desc_tbl[] = {
+static const led_mode_cfg_t led_mode_cfg_tbl[] = {
     /* ---- 跳变类：3 色跳变（红/绿/蓝），最经典的跑马灯 ---- */
     {LED_MODE_JUMP_RGB, LED_EFFECT_JUMP, 3, {BLUE, GREEN, RED}},
     /* ---- 跳变类：7 色跳变（彩虹 7 色） ---- */
@@ -169,7 +169,7 @@ static const led_mode_desc_t led_mode_desc_tbl[] = {
  *   FADE_SLOW  衰减慢、拖尾长 —— 大流星/慢速扫过
  *   REVERSE    动画方向反过来（从灯带尾部往头部跑），与"正向"模式成对出现
  *   声控两项（15/16）由声音触发，不按固定节拍跑，所以用 NO_OPTIONS。 */
-static const led_meteor_mode_desc_t led_meteor_mode_desc_tbl[] = {
+static const led_meteor_mode_cfg_t led_meteor_mode_cfg_tbl[] = {
     /* 1：单流星（短尾、正向） */
     {LED_METEOR_COMET, WS2812FX_mode_comet_1_with_max_brightness,
      FADE_FAST}, // 单流星
@@ -225,12 +225,12 @@ static const led_meteor_mode_desc_t led_meteor_mode_desc_tbl[] = {
  * 返回：指向常量表项的只读指针；越界时返回 NULL（调用者必须判空）
  * 副作用：纯查表 O(1)，不碰 WS2812FX 段，任何线程可调
  * ------------------------------------------------------------------ */
-const led_effect_desc_t *led_effect_desc_get(led_effect_type_t effect)
+const led_effect_cfg_t *led_effect_cfg_get(led_effect_type_t effect)
 {
     if (effect >= LED_EFFECT_NUM) {
         return NULL; // 越界保护：枚举值是表下标，越界会读到别的常量
     }
-    return &led_effect_desc_tbl[effect];
+    return &led_effect_cfg_tbl[effect];
 }
 
 /* ------------------------------------------------------------------
@@ -240,12 +240,12 @@ const led_effect_desc_t *led_effect_desc_get(led_effect_type_t effect)
  * 返回：匹配表项的只读指针；静态色(0x00)或未定义模式号返回 NULL
  * 副作用：线性查找，表长 26，代价可忽略；不碰 WS2812FX 段
  * ------------------------------------------------------------------ */
-const led_mode_desc_t *led_mode_desc_get(led_mode_t mode)
+const led_mode_cfg_t *led_mode_cfg_get(led_mode_t mode)
 {
     u8 i;
-    for (i = 0; i < ARRAY_SIZE(led_mode_desc_tbl); i++) {
-        if (led_mode_desc_tbl[i].mode == mode) {
-            return &led_mode_desc_tbl[i];
+    for (i = 0; i < ARRAY_SIZE(led_mode_cfg_tbl); i++) {
+        if (led_mode_cfg_tbl[i].mode == mode) {
+            return &led_mode_cfg_tbl[i];
         }
     }
     return NULL;
@@ -258,12 +258,12 @@ const led_mode_desc_t *led_mode_desc_get(led_mode_t mode)
  * 返回：匹配表项的只读指针；未定义模式号返回 NULL
  * 副作用：线性查找，表长 16；不碰 WS2812FX 段
  * ------------------------------------------------------------------ */
-const led_meteor_mode_desc_t *led_meteor_mode_desc_get(led_meteor_mode_t mode)
+const led_meteor_mode_cfg_t *led_meteor_mode_cfg_get(led_meteor_mode_t mode)
 {
     u8 i;
-    for (i = 0; i < ARRAY_SIZE(led_meteor_mode_desc_tbl); i++) {
-        if (led_meteor_mode_desc_tbl[i].mode == mode) {
-            return &led_meteor_mode_desc_tbl[i];
+    for (i = 0; i < ARRAY_SIZE(led_meteor_mode_cfg_tbl); i++) {
+        if (led_meteor_mode_cfg_tbl[i].mode == mode) {
+            return &led_meteor_mode_cfg_tbl[i];
         }
     }
     return NULL;
@@ -359,7 +359,7 @@ void led_segment_set_colors(u8 seg, const color_t *colors, u8 num)
  * @param seg       段号
  * @param start     起始像素
  * @param stop      结束像素
- * @param desc      效果（动画函数 + 段选项）
+ * @param effect_cfg      效果（动画函数 + 段选项）
  * @param speed     段速度值
  * @param colors    颜色池
  * @param color_num 颜色数量
@@ -377,19 +377,19 @@ void led_segment_set_colors(u8 seg, const color_t *colors, u8 num)
  *   - 只能在灯效线程里调用（led_strip_init 在任务创建前调一次）。
  */
 void led_segment_apply(u8 seg, u16 start, u16 stop,
-                       const led_effect_desc_t *desc, u16 speed,
+                       const led_effect_cfg_t *effect_cfg, u16 speed,
                        const color_t *colors, u8 color_num)
 {
     /* 空指针保护：模式表查不到时上层传 NULL 进来，直接放弃本次配置 */
-    if (!desc || !desc->effect) {
+    if (!effect_cfg || !effect_cfg->effect) {
         return;
     }
 
     /* 先配段参数：color 传 0，真正的颜色池随后由 led_segment_set_colors()
        整表覆盖（这样 8 个槽位都是确定的，不会残留上一组颜色）。
        这一步还会把段加入活动段列表，否则后面的 resetRuntime 找不到它。 */
-    WS2812FX_setSegment_colorOptions(seg, start, stop, desc->effect,
-                                     /*color=*/0, speed, desc->options);
+    WS2812FX_setSegment_colorOptions(seg, start, stop, effect_cfg->effect,
+                                     /*color=*/0, speed, effect_cfg->options);
     led_segment_set_colors(seg, colors, color_num);
     /* 清运行数据（counter_mode_step/call、aux_param、next_time），
        让动画从第 0 帧开始；不清理会接着上次的进度，换效果时看起来像"跳帧" */

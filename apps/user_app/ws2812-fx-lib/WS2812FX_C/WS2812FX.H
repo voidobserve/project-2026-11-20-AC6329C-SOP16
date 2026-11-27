@@ -204,6 +204,11 @@ uint8_t
   WS2812FX_isCycle_seg(uint8_t),
   WS2812FX_isActiveSegment(uint8_t seg);
 
+/* 当前正在执行的段号（_seg 在 _segments[] 里的下标，0 ~ MAX_NUM_SEGMENTS-1）。
+   效果函数里需要"每段独立"的状态时用它做数组下标：
+   同一个效果会同时跑在 4 颗灯上，用函数级 static 变量会让几颗灯互相踩状态。 */
+uint8_t WS2812FX_current_seg_index(void);
+
 uint8_t
   WS2812FX_random8(void),
   WS2812FX_random8_lim(uint8_t),

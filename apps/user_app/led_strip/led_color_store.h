@@ -19,7 +19,7 @@ typedef struct
 extern led_color_store_t led_color_store;
 
 /* 颜色 ID -> 输出层 RGBW：
-   命名色查固定表；LED_COLOR_CUSTOM 取 slot[light]；LED_COLOR_MUSIC 取 slot[4] */
-color_t led_color_value_get(led_color_t id, u8 light);
+   命名色查固定表；LED_COLOR_CUSTOM 取 slot[light_idx]；LED_COLOR_MUSIC 取 slot[4] */
+color_t led_color_value_get(led_color_t id, u8 light_idx);
 
 #endif

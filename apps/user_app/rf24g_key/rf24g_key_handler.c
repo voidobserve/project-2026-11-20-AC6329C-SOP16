@@ -40,7 +40,7 @@
 // =============================================================================
 /* ---------------------------------------------------------------- 工具 */
 /*
-    遥控器操作的灯跟随 app 当前选中的灯（led_state.active_light）：
+    遥控器操作的灯跟随 app 当前选中的灯（led_state.active_light_idx）：
       静态模式：+/- 调亮度
       动态模式：+/- 调速度
       声控模式：+/- 调灵敏度
@@ -50,29 +50,29 @@
 
 /* 读取参数时用的灯号（LED_LIGHT_ALL 时取第 1 颗）
  *
- * 功能：把 active_light 换算成"用于读取数值"的合法灯索引。
- * 参数：无（直接读全局 led_state.active_light）。
+ * 功能：把 active_light_idx 换算成"用于读取数值"的合法灯索引。
+ * 参数：无（直接读全局 led_state.active_light_idx）。
  * 返回：0 ~ 3 的灯索引。
  * 副作用：无（纯读）。
  * 线程：led_task（灯效线程），在按键处理里调用。
  *
- * 说明：active_light 可能是 LED_LIGHT_ALL(0xFF)，但 led_state.rgb[] 只有
+ * 说明：active_light_idx 可能是 LED_LIGHT_ALL(0xFF)，但 led_state.rgb[] 只有
  * 每颗灯自己的参数，没有"全部"这一项，直接拿 0xFF 当下标会越界。
  * 广播设置时所有目标灯写入的是同一个值，所以取第 1 颗（下标 0）读到的
- * 就是"全部灯共同的那个值"，据此算出的新值再按 active_light 广播下去，
+ * 就是"全部灯共同的那个值"，据此算出的新值再按 active_light_idx 广播下去，
  * 效果与逐颗计算等价。
- * 注意：这里只用于"读"，写操作仍然传 led_state.active_light（可能是 0xFF），
+ * 注意：这里只用于"读"，写操作仍然传 led_state.active_light_idx（可能是 0xFF），
  * 由 led_set_xxx() 内部展开成全部灯。
  */
-static u8 rf24_read_light(void)
+static u8 rf24_read_light_idx(void)
 {
-    return (led_state.active_light == LED_LIGHT_ALL) ? 0
-                                                     : led_state.active_light;
+    return (led_state.active_light_idx == LED_LIGHT_ALL) ? 0
+                                                     : led_state.active_light_idx;
 }
 
 /* 当前灯是否为静态模式
  *
- * 功能：判断 active_light 指向的灯（LED_LIGHT_ALL 时取第 1 颗）是不是静态色模式。
+ * 功能：判断 active_light_idx 指向的灯（LED_LIGHT_ALL 时取第 1 颗）是不是静态色模式。
  * 参数：无。
  * 返回：1 = 静态模式（LED_MODE_STATIC）；0 = 动态模式。
  * 副作用：无。
@@ -82,7 +82,7 @@ static u8 rf24_read_light(void)
  */
 static u8 rf24_is_static(void)
 {
-    return led_state.rgb[rf24_read_light()].mode == LED_MODE_STATIC;
+    return led_state.rgb[rf24_read_light_idx()].mode == LED_MODE_STATIC;
 }
 
 /* 亮度步进
@@ -98,12 +98,14 @@ static u8 rf24_is_static(void)
  * 线程：led_task（灯效线程）。
  *
  * 说明：用 s16 参与运算再限幅，避免 u8 直接加减时的回绕（例如 0 - 10 变 246）。
- * 读取用 rf24_read_light()（0xFF 时取第 1 颗），下发用 active_light（0xFF
+ * 读取用 rf24_read_light_idx()（0xFF 时取第 1 颗），下发用 active_light_idx（0xFF
  * 表示全部灯一起调），这样 app 选了"全部"时遥控器能整体调亮度。
+ * 最低档（0）不关灯：输出层系数最小 25（led_brightness_percent_to_scale()），
+ * 按 "-" 调到 0 只是最暗，不会把灯调灭。
  */
 static void rf24_brightness_step(s8 step)
 {
-    s16 value = (s16)led_state.rgb[rf24_read_light()].brightness + step;
+    s16 value = (s16)led_state.rgb[rf24_read_light_idx()].brightness + step;
 
     /* 限幅到 0 ~ 100：两个边界都要卡，否则会下发出超范围值 */
     if (value < 0) {
@@ -112,9 +114,9 @@ static void rf24_brightness_step(s8 step)
         value = 100;
     }
 
-    /* 下发（light 传 active_light，可能为 LED_LIGHT_ALL）+ 上报 */
-    led_set_brightness(led_state.active_light, (u8)value);
-    app_report_brightness(led_state.active_light);
+    /* 下发（light_idx 传 active_light_idx，可能为 LED_LIGHT_ALL）+ 上报 */
+    led_set_brightness(led_state.active_light_idx, (u8)value);
+    app_report_brightness(led_state.active_light_idx);
 }
 
 /* 速度步进
@@ -130,7 +132,7 @@ static void rf24_brightness_step(s8 step)
  */
 static void rf24_speed_step(s8 step)
 {
-    s16 value = (s16)led_state.rgb[rf24_read_light()].speed + step;
+    s16 value = (s16)led_state.rgb[rf24_read_light_idx()].speed + step;
 
     if (value < 0) {
         value = 0;
@@ -138,8 +140,8 @@ static void rf24_speed_step(s8 step)
         value = 100;
     }
 
-    led_set_speed(led_state.active_light, (u8)value);
-    app_report_speed(led_state.active_light);
+    led_set_speed(led_state.active_light_idx, (u8)value);
+    app_report_speed(led_state.active_light_idx);
 }
 
 /* 设置自定义静态色（RGBW 原始值）
@@ -153,27 +155,27 @@ static void rf24_speed_step(s8 step)
  *       - 请求重绘；ble 上报当前静态色 RGBW。
  * 线程：led_task（灯效线程）。
  *
- * 说明：led_set_static_raw() 内部按 active_light 展开（0xFF 时所有灯一起变），
+ * 说明：led_set_static_raw() 内部按 active_light_idx 展开（0xFF 时所有灯一起变），
  * 所以遥控器的调色键作用于 app 当前选中的灯（或全部）。
  */
 static void rf24_set_static_raw(u8 r, u8 g, u8 b, u8 w)
 {
-    led_set_static_raw(led_state.active_light, r, g, b, w);
-    app_report_rgb_value(led_state.active_light);
+    led_set_static_raw(led_state.active_light_idx, r, g, b, w);
+    app_report_rgb_value(led_state.active_light_idx);
 }
 
 /* 设置命名静态色（红/绿/蓝/青/黄/紫/白）
  *
  * 功能：把当前灯切成某个命名色。
- * 参数：color  命名色 ID（见 led_color_t），不占颜色表存储。
+ * 参数：color_id  命名色 ID（见 led_color_t），不占颜色表存储。
  * 返回：无。
  * 副作用：修改模式/颜色、请求重绘、ble 上报静态色 RGBW；不写 flash。
  * 线程：led_task（灯效线程）。
  */
-static void rf24_set_static_named(led_color_t color)
+static void rf24_set_static_named(led_color_t color_id)
 {
-    led_set_static_color(led_state.active_light, color);
-    app_report_rgb_value(led_state.active_light);
+    led_set_static_color(led_state.active_light_idx, color_id);
+    app_report_rgb_value(led_state.active_light_idx);
 }
 
 /* 切换动态模式
@@ -189,8 +191,8 @@ static void rf24_set_static_named(led_color_t color)
  */
 static void rf24_set_mode(u8 mode)
 {
-    led_set_mode(led_state.active_light, mode);
-    app_report_mode(led_state.active_light);
+    led_set_mode(led_state.active_light_idx, mode);
+    app_report_mode(led_state.active_light_idx);
 }
 
 /* 开关机 + 状态上报
@@ -433,7 +435,7 @@ void rf24g_28keys_event_r3c3_press_handle(void)
  * 判定逻辑（先读回"当前实际生效的 RGBW"，再决定切到哪一边）：
  *   1) 读 cfg = 当前灯的配置，用 led_get_static_rgbw() 取实际生效的 RGBW
  *      （不直接读颜色表，是因为命名色不落在颜色表里，只有读接口才能拿到
- *      实际值；同时 LED_LIGHT_ALL 也要按"第 1 颗"读，见 rf24_read_light）。
+ *      实际值；同时 LED_LIGHT_ALL 也要按"第 1 颗"读，见 rf24_read_light_idx）。
  *   2) 只有"当前确实是静态模式 + 自定义色 + RGBW == (0,0,0,0xFF)"这一种情况，
  *      才说明现在是纯白，此时按"切成混白"处理；
  *   3) 其余所有情况（含本来就不是纯白的任意颜色）一律切到纯白。
@@ -454,15 +456,15 @@ void rf24g_28keys_event_r3c4_press_handle(void)
     }
 
     /* 当前灯的配置 + 当前实际生效的 RGBW（LED_LIGHT_ALL 时都取第 1 颗） */
-    cfg = &led_state.rgb[rf24_read_light()];
-    led_get_static_rgbw(rf24_read_light(), &r, &g, &b, &w);
+    cfg = &led_state.rgb[rf24_read_light_idx()];
+    led_get_static_rgbw(rf24_read_light_idx(), &r, &g, &b, &w);
 
     /* 判断"现在是纯白"必须三个条件同时成立：
          静态模式（不是动态动画，此时 RGBW 才有确定含义）
          自定义色（命名色"白"走的是固定表，不在这里翻转）
          RGBW 恰好是 (0,0,0,0xFF)（只点 W 通道 = 纯白）
        是纯白 -> 切成混白；否则（包括当前是红/绿/蓝/混白等）-> 切成纯白。 */
-    if (cfg->mode == LED_MODE_STATIC && cfg->color == LED_COLOR_CUSTOM &&
+    if (cfg->mode == LED_MODE_STATIC && cfg->color_id == LED_COLOR_CUSTOM &&
         r == 0 && g == 0 && b == 0 && w == 0xFF) {
         // 之前是纯白色，换成混白色
         rf24_set_static_raw(0xFF, 0xFF, 0xFF, 0);

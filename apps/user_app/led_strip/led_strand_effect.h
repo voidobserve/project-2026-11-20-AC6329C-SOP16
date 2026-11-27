@@ -11,9 +11,9 @@
  * 层次：效果描述层（模式表 + 颜色工具 + 段配置接口）
  *
  * 三张常量表构成了"app 下发的模式号"到"WS2812FX 动画函数"的映射：
- *   1. led_effect_desc_tbl[]        — 动画类型 -> 动画函数 + 段选项
- *   2. led_mode_desc_tbl[]          — app 动态模式号 0x07~0x20 -> 动画 + 颜色池
- *   3. led_meteor_mode_desc_tbl[]   — 流星灯模式号 1~16  -> 动画 + 段选项
+ *   1. led_effect_cfg_tbl[]        — 动画类型 -> 动画函数 + 段选项
+ *   2. led_mode_cfg_tbl[]          — app 动态模式号 0x07~0x20 -> 动画 + 颜色池
+ *   3. led_meteor_mode_cfg_tbl[]   — 流星灯模式号 1~16  -> 动画 + 段选项
  * 三张表都放在 .c 里，本头文件只暴露结构体定义和查询/应用接口。
  *
  * 注意：所有 WS2812FX 段的读写只能发生在灯效线程（led_task）；
@@ -42,7 +42,7 @@ typedef struct
 
 /* 效果类型：把"某颗灯要跑哪种动画"抽象成一个编号，
    每颗 RGB 灯的模式编号和流星灯的模式编号最终都映射到这里。
-   枚举值同时是 led_effect_desc_tbl[] 的下标，顺序不能随意调整
+   枚举值同时是 led_effect_cfg_tbl[] 的下标，顺序不能随意调整
    （LED_EFFECT_NUM 必须是最后一个，作为表长/越界判断用）。 */
 typedef enum
 {
@@ -77,7 +77,7 @@ typedef struct
 {
     mode_ptr effect;
     u8 options;
-} led_effect_desc_t;
+} led_effect_cfg_t;
 
 /* app 的动态模式表：模式编号 0x07 ~ 0x20
    mode      ：app 协议模式号（led_mode_t，见 led_strip_sys.h）；
@@ -96,7 +96,7 @@ typedef struct
     led_effect_type_t effect;    // 动画类型
     u8 color_num;                // 颜色数量
     u32 colors[MAX_NUM_COLORS];  // 颜色池（RGBW 32bit，w<<24|r<<16|g<<8|b）
-} led_mode_desc_t;
+} led_mode_cfg_t;
 
 /* 流星灯模式表：模式编号 1 ~ 16
    流星灯是单色灯珠（每颗只有亮度），所以这里没有颜色池；
@@ -109,7 +109,7 @@ typedef struct
     led_meteor_mode_t mode; // 模式（见 led_strip_sys.h）
     mode_ptr effect;        // 动画函数
     u8 options;             // 段选项
-} led_meteor_mode_desc_t;
+} led_meteor_mode_cfg_t;
 
 /* ------------------------------------------------------------------
  * 取某个效果对应的动画函数和段选项
@@ -118,7 +118,7 @@ typedef struct
  *       effect 越界时返回 NULL
  * 副作用：纯查表，O(1)，不碰 WS2812FX 段；任何线程都能调
  * ------------------------------------------------------------------ */
-const led_effect_desc_t *led_effect_desc_get(led_effect_type_t effect);
+const led_effect_cfg_t *led_effect_cfg_get(led_effect_type_t effect);
 /* ------------------------------------------------------------------
  * 取某个 app 动态模式对应的描述
  * 参数：mode —— app 协议模式号（led_mode_t）
@@ -126,14 +126,14 @@ const led_effect_desc_t *led_effect_desc_get(led_effect_type_t effect);
  * 副作用：线性查表，最坏 O(表长)，表很小可忽略；
  *         不碰 WS2812FX 段；任何线程都能调
  * ------------------------------------------------------------------ */
-const led_mode_desc_t *led_mode_desc_get(led_mode_t mode);
+const led_mode_cfg_t *led_mode_cfg_get(led_mode_t mode);
 /* ------------------------------------------------------------------
  * 取某个流星灯模式对应的描述
  * 参数：mode —— app 协议流星灯模式号 1 ~ 16（led_meteor_mode_t）
  * 返回：匹配的表项指针（只读）；未定义模式号返回 NULL
  * 副作用：线性查表，不碰 WS2812FX 段；任何线程都能调
  * ------------------------------------------------------------------ */
-const led_meteor_mode_desc_t *led_meteor_mode_desc_get(led_meteor_mode_t mode);
+const led_meteor_mode_cfg_t *led_meteor_mode_cfg_get(led_meteor_mode_t mode);
 
 /* 颜色工具 */
 /* 只用 R/G/B 组一个颜色，W 通道固定为 0（三色混白） */
@@ -164,9 +164,9 @@ void led_segment_set_colors(u8 seg, const color_t *colors, u8 num);
  *
  * 参数：seg       —— 段号（0 ~ LED_SEG_NUM-1）
  *        start/stop—— 该段的像素范围（逻辑像素编号，含两端）。
- *                    单颗 RGB 灯：start == stop == light（0~3）；
+ *                    单颗 RGB 灯：start == stop == light_idx（0~3）；
  *                    流星灯：start = 4，stop = LED_PIXEL_NUM-1 = 15。
- *        desc      —— 效果描述（动画函数 + 段选项），为 NULL 或 effect 为空
+ *        effect_cfg      —— 效果描述（动画函数 + 段选项），为 NULL 或 effect 为空
  *                     时直接返回，不做任何修改
  *        speed     —— 段速度值（数值越小越快，单位是 ms/帧，即动画每帧的间隔）：
  *                    RGB 灯由 led_strip_sys.c 的 led_rgb_speed_value()
@@ -187,7 +187,7 @@ void led_segment_set_colors(u8 seg, const color_t *colors, u8 num);
  *     之后统一由 led_apply_now() 在灯效线程里调。
  * ------------------------------------------------------------------ */
 void led_segment_apply(u8 seg, u16 start, u16 stop,
-                       const led_effect_desc_t *desc, u16 speed,
+                       const led_effect_cfg_t *effect_cfg, u16 speed,
                        const color_t *colors, u8 color_num);
 
 #endif

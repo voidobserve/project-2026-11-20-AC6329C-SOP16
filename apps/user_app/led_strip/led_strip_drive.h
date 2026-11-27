@@ -46,15 +46,24 @@
 #define METEOR_PIXEL_FIRST RGB_PIXEL_NUM
 #define LED_PIXEL_NUM      (RGB_LIGHT_NUM + METEOR_LED_NUM)
 
-/* RGBW 灯珠的通道顺序：送出的第 0/1/2/3 个字节分别取逻辑像素的哪个通道。
-   SM16704PB 规格书规定 32bit 数据结构为 R7..R0、G7..G0、B7..B0、W7..W0，
-   即先红后绿再蓝最后白，所以这里必须是 R,G,B,W。
-   （WS2812B-RGBW / SK6812-RGBW 常见的是 GRBW，接错只会颜色错位，不会不亮）
-   语义：下标 = 送出的字节位置，值 = 逻辑像素内的通道号（0=R, 1=G, 2=B, 3=W），
-   输出层 ws281x_show() 会按它重排，运行时可整体改写；
-   本工程用 SM16704PB，保持默认 R,G,B,W。 */
-#define RGB_LIGHT_ORDER_DEFAULT {0, 1, 2, 3} /* R, G, B, W */
-extern u8 rgb_light_order[RGB_BYTES_PER_LED];
+/* 灯珠线序：RGBW 四个通道在数据线上的先后顺序，取 Adafruit_NeoPixel.H 里的
+   NEO_* 类型宏（NEO_RGBW / NEO_GRBW / NEO_RBGW / NEO_BGRW / NEO_WRGB ...）。
+
+   *** 换灯珠型号、改板导致线序变化时，只改这一行 ***
+     - SM16704PB（本工程默认）：R,G,B,W  -> NEO_RGBW
+     - SK6812 / WS2812B-RGBW 常见：G,R,B,W -> NEO_GRBW
+
+   注意：
+     1) 必须选 4 字节的 RGBW 类型，不能用 NEO_RGB / NEO_GRB 这种 3 字节的，
+        否则 pixels[] 每像素只有 3 字节，而输出层按 4 字节读写会越界；
+        led_strip_sys.c 里有编译期检查（#error）。
+     2) 运行期还可以被 flash 里的 led_state.pixel_order 覆盖（留给以后 BLE 改线序），
+        没有存过覆盖值时就用这里的默认值。
+     3) NEO_* 的数值只在 led_strip_sys.c 里展开（那里 include 了 Adafruit_NeoPixel.H），
+        本头文件不需要 include 它。
+
+   详见 docs/用户区域功能与流程.md §2.5。 */
+#define LED_PIXEL_SEQUENCE NEO_RGBW
 
 /* 两个 ledc 控制器的编号（芯片内有 LEDC0 / LEDC1 两路独立的归零码发生器）
    两路可以各自发送、互不阻塞，所以 RGBW 灯和流星灯能各跑各的动画帧。
@@ -80,8 +89,8 @@ void led_strip_driver_init(void);
  * 输出一帧 RGBW 灯数据（非阻塞，上一帧没发完则丢弃本帧）
  *
  * 参数：
- *   buf     —— 数据缓冲，每颗灯 4 字节，按 R,G,B,W 顺序（已由调用者按
- *              rgb_light_order[] 排好，高位先发），建议 4 字节对齐；
+ *   buf     —— 数据缓冲，每颗灯 4 字节，已按灯珠线序排好（由 ws281x_show()
+ *              按 led_pixel_order[] 重排，高位先发），建议 4 字节对齐；
  *              长度必须 >= led_num * RGB_BYTES_PER_LED
  *   led_num —— 灯珠个数，1 ~ RGB_LIGHT_NUM（正常为 RGB_LIGHT_NUM = 4）
  *

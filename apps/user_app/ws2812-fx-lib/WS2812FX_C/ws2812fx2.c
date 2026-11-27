@@ -95,6 +95,26 @@ void WS2812FX_init(uint16_t num_leds, uint8_t type) {
   Adafruit_NeoPixel_setBrightness(DEFAULT_BRIGHTNESS + 1);
 }
 
+/**
+ * @brief 取当前正在执行的段号
+ *
+ * 功能：返回 _seg 指向的段在 _segments[] 里的下标（0 ~ MAX_NUM_SEGMENTS-1）。
+ *       效果函数需要"每段独立"的状态（颜色索引、累计步长等）时，用它做数组
+ *       下标——同一个效果函数会同时跑在 4 颗 RGB 灯各自的段上，如果状态放在
+ *       函数级 static 变量里，几颗灯会互相踩：后一颗灯第一次调用时把状态清 0，
+ *       前面几颗灯当场变黑/跳帧，看起来就是"改一个灯的模式，其他灯闪一下"。
+ *
+ * @param 无
+ * @return 当前段号（只在效果函数内部调用，此时 _seg 一定有效）
+ *
+ * 副作用：无（纯计算）。
+ * 调用线程：灯效线程（WS2812FX_service() 调用效果函数期间）。
+ */
+uint8_t WS2812FX_current_seg_index(void)
+{
+  return (uint8_t)(_seg - _segments);
+}
+
 /*
 ws218运行
 配合定时

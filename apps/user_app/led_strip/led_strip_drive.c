@@ -28,10 +28,8 @@
 #define MIC_PORT IO_PORTA_08
 #define MIC_CH   AD_CH_PA8
 
-/* RGBW 灯珠通道顺序，默认值见 RGB_LIGHT_ORDER_DEFAULT，可在初始化时修改：
-   下标 = 送出的字节位置，值 = 逻辑像素内的通道号（0=R,1=G,2=B,3=W）。
-   SM16704PB 为 R,G,B,W，保持默认即可；运行时整体改写可适配 GRBW 的灯珠。 */
-u8 rgb_light_order[RGB_BYTES_PER_LED] = RGB_LIGHT_ORDER_DEFAULT;
+/* 灯珠线序不再在这里放数组：默认值在 led_strip_drive.h 的 LED_PIXEL_SEQUENCE，
+   运行期由 led_strip_sys.c 的 led_pixel_order[] 承载（可被 flash 覆盖）。 */
 
 /* -------------------------------------------------------------------------
  * 幻彩灯（4 颗 SM16704PB 级联）归零码时序

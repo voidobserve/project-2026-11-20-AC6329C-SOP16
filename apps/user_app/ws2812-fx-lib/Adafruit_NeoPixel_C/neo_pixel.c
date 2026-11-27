@@ -78,7 +78,9 @@ void ws281x_show(unsigned char *pixels_pattern, unsigned short pattern_size)
     static u8 meteor_buf[METEOR_LED_NUM] __attribute__((aligned(4)));
 
     u16 bytes_per_pixel = pattern_size / LED_PIXEL_NUM;
-    /* 逻辑通道顺序 R/G/B/W，灯珠实际顺序由 rgb_light_order[] 决定 */
+    /* 逻辑通道 R/G/B/W 在缓冲里的字节偏移（由 LED_PIXEL_SEQUENCE 决定）；
+       led_pixel_order[] 给出"输出第 i 个字节取哪个逻辑通道"，
+       没有 flash 覆盖值时它就是恒等，等于 LED_PIXEL_SEQUENCE 的线序。 */
     const u8 channels[RGB_BYTES_PER_LED] = {rOffset, gOffset, bOffset,
                                             wOffset};
     u8 bright;
@@ -90,10 +92,10 @@ void ws281x_show(unsigned char *pixels_pattern, unsigned short pattern_size)
         p = pixels_pattern + (u32)i * bytes_per_pixel;
         bright = led_rgb_brightness_scale(i);
 
-        /* 按灯珠要求的通道顺序输出 */
+        /* 按灯珠线序输出 */
         for (ch = 0; ch < RGB_BYTES_PER_LED; ch++) {
             rgb_buf[i * RGB_BYTES_PER_LED + ch] =
-                led_dim_byte(p[channels[rgb_light_order[ch]]], bright);
+                led_dim_byte(p[channels[led_pixel_order[ch]]], bright);
         }
     }
     led_strip_send_rgb(rgb_buf, RGB_LIGHT_NUM);

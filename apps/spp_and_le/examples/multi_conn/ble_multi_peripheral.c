@@ -77,7 +77,7 @@ static u8 multi_test_read_write_buf[4];
 static adv_cfg_t multi_server_adv_config;
 static u8 pair_bond_enalbe;
 
-hci_con_handle_t ZD_HCI_handle;
+hci_con_handle_t app_hci_handle;
 
 // 配对信息表
 #define PER_PAIR_BOND_ENABLE CONFIG_BT_SM_SUPPORT_ENABLE
@@ -176,7 +176,7 @@ static void multi_resume_all_ccc_enable(u16 conn_handle, u8 update_request)
     ble_gatt_server_characteristic_ccc_set(conn_handle, ATT_CHARACTERISTIC_ae04_01_CLIENT_CONFIGURATION_HANDLE, ATT_OP_NOTIFY);
     ble_gatt_server_characteristic_ccc_set(conn_handle, ATT_CHARACTERISTIC_ae05_01_CLIENT_CONFIGURATION_HANDLE, ATT_OP_INDICATE);
     ble_gatt_server_characteristic_ccc_set(conn_handle, ATT_CHARACTERISTIC_ae3c_01_CLIENT_CONFIGURATION_HANDLE, ATT_OP_NOTIFY);
-    ble_gatt_server_characteristic_ccc_set(conn_handle, ATT_CHARACTERISTIC_fff1_01_CLIENT_CONFIGURATION_HANDLE, ATT_OP_NOTIFY); // 中道ILAMP
+    ble_gatt_server_characteristic_ccc_set(conn_handle, ATT_CHARACTERISTIC_fff1_01_CLIENT_CONFIGURATION_HANDLE, ATT_OP_NOTIFY); // iLAMP
     if (update_request)
     {
         multi_send_connetion_update_deal(conn_handle);
@@ -203,7 +203,7 @@ static int multi_event_packet_handler(int event, u8 *packet, u16 size, u8 *ext_p
     case GATT_COMM_EVENT_CONNECTION_COMPLETE:
         log_info("connection_handle:%04x\n", little_endian_read_16(packet, 0));
         log_info("peer_address_info:");
-        ZD_HCI_handle = little_endian_read_16(packet, 0); // 中道app返回用的句柄
+        app_hci_handle = little_endian_read_16(packet, 0); // app 上报用的句柄
         put_buf(&ext_param[7], 7);
         memcpy(cur_peer_addr_info, &ext_param[7], 7);
         multi_connection_update_enable = 1;
@@ -214,8 +214,8 @@ static int multi_event_packet_handler(int event, u8 *packet, u16 size, u8 *ext_p
 
     case GATT_COMM_EVENT_DISCONNECT_COMPLETE:
         log_info("disconnect_handle:%04x,reason= %02x\n", little_endian_read_16(packet, 0), packet[2]);
-        if (ZD_HCI_handle == little_endian_read_16(packet, 0)) {
-            ZD_HCI_handle = 0; // 断开后清掉上报句柄，避免往失效的链接发数据
+        if (app_hci_handle == little_endian_read_16(packet, 0)) {
+            app_hci_handle = 0; // 断开后清掉上报句柄，避免往失效的链接发数据
         }
         if (packet[2] == 8)
         {
@@ -311,7 +311,7 @@ static uint16_t multi_att_read_callback(hci_con_handle_t connection_handle, uint
     switch (handle)
     {
 
-        // >>>>>>>>>>>>>>>>>>>>>>>>  中道  <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+        // >>>>>>>>>>>>>>>>>>>>>>>>  APP 协议  <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
     case ATT_CHARACTERISTIC_fff1_01_VALUE_HANDLE:
         char *gap_name = ble_comm_get_gap_name();
@@ -338,7 +338,7 @@ static uint16_t multi_att_read_callback(hci_con_handle_t connection_handle, uint
         att_value_len = 2;
         break;
 
-        // >>>>>>>>>>>>>>>>>>>>>>>>  中道  <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+        // >>>>>>>>>>>>>>>>>>>>>>>>  APP 协议  <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
     case ATT_CHARACTERISTIC_2a00_01_VALUE_HANDLE:
     {
@@ -417,7 +417,7 @@ static int multi_att_write_callback(hci_con_handle_t connection_handle, uint16_t
     switch (handle)
     {
 
-        //>>>>>>>>>>>>>>>>>>>> 中道蓝牙属性  <<<<<<<<<<<<<<<<<<<<<<<<<
+        //>>>>>>>>>>>>>>>>>>>> 蓝牙属性  <<<<<<<<<<<<<<<<<<<<<<<<<
 
     case ATT_CHARACTERISTIC_fff1_01_CLIENT_CONFIGURATION_HANDLE:
         log_info("\n------write ccc:%04x,%02x\n", handle, buffer[0]);

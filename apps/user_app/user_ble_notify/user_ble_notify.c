@@ -36,7 +36,7 @@
  * 丢帧策略（宁可丢帧也不让发送线程和内存卡死）：
  *   1. 入队时长度非法（空指针 / 0 字节 / 超过 30 字节）-> 直接丢弃该帧；
  *   2. 队满（num 已到 40）继续入队 -> 覆盖最旧的一帧，num 仍保持 40；
- *   3. 蓝牙未连接（ZD_HCI_handle == 0）-> 一次性清空整个队列；
+ *   3. 蓝牙未连接（app_hci_handle == 0）-> 一次性清空整个队列；
  *   4. 协议栈发送缓冲一直腾不出来（连续重试 50 次）-> 丢掉最旧的一帧，
  *      继续尝试后面的帧，避免一帧卡死整个队列。
  * ========================================================================== */
@@ -166,9 +166,9 @@ static void ble_notify_param_put(u8 *buff, u16 len)
  *         因缓冲不足被协议栈直接丢弃。 */
 static int ble_notify_send_one(void)
 {
-    /* 中道 app 的 notify 句柄（对方连接时由协议栈记录的连接句柄），
+    /* 手机 app 的 notify 句柄（对方连接时由协议栈记录的连接句柄），
        断开后会被清零，所以每次都要重新取，不能缓存 */
-    extern hci_con_handle_t ZD_HCI_handle;
+    extern hci_con_handle_t app_hci_handle;
     u8 tail;
     u16 len;
 
@@ -187,7 +187,7 @@ static int ble_notify_send_one(void)
     /* ble_comm_att_check_send() 内部就是比较 notify 发送 cbuffer 的
        可用长度是否 >= len；不够就返回 false，此时绝不能调发送接口，
        否则协议栈会因为缓冲满而丢掉这一帧，帧就真丢了。 */
-    if (!ble_comm_att_check_send(ZD_HCI_handle, len)) {
+    if (!ble_comm_att_check_send(app_hci_handle, len)) {
         return -1;
     }
 
@@ -202,7 +202,7 @@ static int ble_notify_send_one(void)
        即"协议栈自己检查对端 CCC 是否使能了 notify"，未使能时协议栈
        会丢弃并打印错误，本函数仍然返回 0（因为已经算"消费掉"了这一帧）。 */
     ble_comm_att_send_data(
-        ZD_HCI_handle, ATT_CHARACTERISTIC_fff1_01_VALUE_HANDLE,
+        app_hci_handle, ATT_CHARACTERISTIC_fff1_01_VALUE_HANDLE,
         user_ble_notify_obj.send_buff[tail], len, ATT_OP_AUTO_READ_CCC);
     return 0;
 }
@@ -274,7 +274,7 @@ static void ble_notify_drop_one(void)
  *         这样一次唤醒就能把积压的 40 帧全部推出去。 */
 static void ble_notify_param_handle(void)
 {
-    extern hci_con_handle_t ZD_HCI_handle;
+    extern hci_con_handle_t app_hci_handle;
     /* 协议栈连续拒绝的次数。声明在循环外，跨"唤醒轮次"保留，
        所以即使中途又收到新帧，重试计数也不会被清零；
        只有真正发送成功（或丢帧）后才归零。 */
@@ -291,7 +291,7 @@ static void ble_notify_param_handle(void)
         /* 内层循环负责把当前积压的帧发完；
            每轮都重新读 send_buff_num，所以发送期间新入队的帧也会被带走。 */
         while (user_ble_notify_obj.send_buff_num > 0) {
-            if (ZD_HCI_handle == 0) {
+            if (app_hci_handle == 0) {
                 /* 没有连接，丢弃积压的数据 */
                 /* 句柄为 0 表示 app 已断开：此时继续发只会让协议栈报错，
                    而且断开期间的状态已经过时，重连后会重新全量上报，
