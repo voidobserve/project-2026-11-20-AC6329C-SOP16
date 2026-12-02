@@ -536,10 +536,18 @@ void led_power_off(void)
 }
 
 /* @brief 按参数分派开灯 / 关灯
-   @param on DEVICE_ON 开灯，其它值关灯；副作用同 led_power_on() / led_power_off() */
+   @param on DEVICE_ON 开灯，其它值关灯；副作用同 led_power_on() / led_power_off()
+   总开关 ON 时把 4 颗灯的单灯开关一并置 ON：总开关是"全部灯"这一层的开关，
+   开回来时必须 4 颗全亮，不能只剩之前没被单颗关掉的那几颗（否则看起来像只开关了一颗）。
+   总开关 OFF 不清单灯开关（关机前各自的状态留着，但下次 ON 会统一全开）。 */
 void led_power_switch(u8 on)
 {
+    u8 i;
+
     if (on == DEVICE_ON) {
+        for (i = 0; i < LED_LIGHT_NUM; i++) {
+            led_state.rgb[i].on_off = DEVICE_ON;
+        }
         led_power_on();
     } else {
         led_power_off();
@@ -599,9 +607,12 @@ static u8 led_app_mode_to_internal(u8 app_mode, led_mode_t *mode,
 
 /* @brief 单颗 RGB 灯的开关（app 01 01 选中单颗灯时走这里）
    @param light_idx 0~3（全部灯用 led_power_switch）；越界静默返回
-   改 rgb[].on_off + 置位；整机关着时开灯会顺带 led_power_on()；不写 flash */
+   改 rgb[].on_off + 置位；整机关着时开单灯：先恢复整机电源，但只点亮这一颗
+   （其余灯置 OFF），否则会把关机前开着的灯一起带亮；不写 flash */
 void led_set_light_switch(u8 light_idx, u8 on)
 {
+    u8 i;
+
     if (light_idx >= LED_LIGHT_NUM) {
         return;
     }
@@ -611,7 +622,15 @@ void led_set_light_switch(u8 light_idx, u8 on)
 
     if (led_state.rgb[light_idx].on_off == DEVICE_ON &&
         led_state.on_off == DEVICE_OFF) {
-        led_power_on(); // 整机是关的，先恢复电源（内部会请求整组重配）
+        /* 整机电源是关的：要亮这一颗，必须先恢复整机电源；
+           同时把其余灯置 OFF —— 用户既然是从"关机"里单独开一颗，
+           期望的就是只亮这一颗，而不是把关机前开着的灯全带回来 */
+        for (i = 0; i < LED_LIGHT_NUM; i++) {
+            if (i != light_idx) {
+                led_state.rgb[i].on_off = DEVICE_OFF;
+            }
+        }
+        led_power_on(); // 恢复整机电源，内部会请求整组重配
         return;
     }
 
