@@ -125,6 +125,53 @@ volatile struct key_driver_para rf24g_scan_para = {
     .get_value = rf24g_get_key_value,
 };
 
+#if (!RF24G_DCDC_REMOTER_ENABLE)
+// 判断是否为 "SJ-" 开头的 SJ-xx 帧：长度不够或前缀不符都返回 0
+static u8 rf24g_is_sj_frame(const adv_report_t *recv_buff)
+{
+    if (recv_buff->length < RF24G_RX_LEN_MIN) {
+        return 0;
+    }
+    if (recv_buff->data[RF24G_OFF_HDR] != RF24G_HDR_CHAR_S) {
+        return 0;
+    }
+    if (recv_buff->data[RF24G_OFF_HDR_J] != RF24G_HDR_CHAR_J) {
+        return 0;
+    }
+    if (recv_buff->data[RF24G_OFF_HDR_DASH] != RF24G_HDR_CHAR_DASH) {
+        return 0;
+    }
+
+    return 1;
+}
+
+// 把型号的一位大写十六进制 ASCII 转成 0~15，非法字符返回 RF24G_HEX_INVALID
+static u8 rf24g_hex_digit(u8 ch)
+{
+    if (ch >= RF24G_ASCII_ZERO && ch <= RF24G_ASCII_NINE) {
+        return (u8)(ch - RF24G_ASCII_ZERO);
+    }
+    if (ch >= RF24G_ASCII_A && ch <= RF24G_ASCII_F) {
+        return (u8)(ch - RF24G_ASCII_A + RF24G_HEX_A_VALUE);
+    }
+
+    return RF24G_HEX_INVALID;
+}
+
+// 把型号的两位大写十六进制 ASCII 解析成 u8，遇到非法字符返回 RF24G_HEX_INVALID
+static u8 rf24g_parse_model(u8 ch_hi, u8 ch_lo)
+{
+    u8 hi = rf24g_hex_digit(ch_hi); // 高位半字节
+    u8 lo = rf24g_hex_digit(ch_lo); // 低位半字节
+
+    if (hi == RF24G_HEX_INVALID || lo == RF24G_HEX_INVALID) {
+        return RF24G_HEX_INVALID;
+    }
+
+    return (u8)((hi << RF24G_HEX_NIBBLE_SHIFT) | lo);
+}
+#endif // (!RF24G_DCDC_REMOTER_ENABLE)
+
 // 底层按键扫描，由 __resolve_adv_report() 调用
 void rf24g_scan(adv_report_t *recv_buff, u16 len)
 {
@@ -134,18 +181,40 @@ void rf24g_scan(adv_report_t *recv_buff, u16 len)
     }
 #endif
 
-    /* recv_buff->data[] 中，[5]、[6]为格式头
-    */
-    if (recv_buff->length >= 10 &&
-        recv_buff->data[5] == REMOTE_TYPE_28KEY_HEADER_1 &&
-        recv_buff->data[6] == REMOTE_TYPE_28KEY_HEADER_2) {
+#if (RF24G_DCDC_REMOTER_ENABLE)
+    /* 老 DCDC 帧：recv_buff->data[] 中，[5]、[6]为格式头，[7]为键值 */
+    if (recv_buff->length >= RF24G_LEGACY_RX_LEN_MIN &&
+        recv_buff->data[RF24G_LEGACY_OFF_HDR1] ==
+            REMOTE_TYPE_28KEY_HEADER_1 &&
+        recv_buff->data[RF24G_LEGACY_OFF_HDR2] ==
+            REMOTE_TYPE_28KEY_HEADER_2) {
         // printf_buf(recv_buff->data, recv_buff->length);
-        rf24g_key_val = recv_buff->data[7]; // 获取键值
+        rf24g_key_val = recv_buff->data[RF24G_LEGACY_OFF_KEY]; // 获取键值
 #if USER_DEBUG_ENABLE
         // printf("key val == %02x\n", rf24g_key_val);
 #endif
         rf24g_rx_flag = 1;
     }
+#else
+    /* 新 SJ-xx 帧：recv_buff->data[] 中，[5..7] 为 "SJ-"，[8][9] 为型号，
+       [10] 为键值 */
+    if (!rf24g_is_sj_frame(recv_buff)) {
+        return;
+    }
+
+    // 型号白名单：只放行 SJ-00，其它型号（如 SJ-01）解析结果不等，直接忽略
+    if (rf24g_parse_model(recv_buff->data[RF24G_OFF_MODEL_HI],
+                          recv_buff->data[RF24G_OFF_MODEL_LO]) !=
+        RF24G_MODEL_28KEY_MOTOR) {
+        return;
+    }
+
+    rf24g_key_val = recv_buff->data[RF24G_OFF_KEY]; // 获取键值
+#if USER_DEBUG_ENABLE
+    // printf("key val == %02x\n", rf24g_key_val);
+#endif
+    rf24g_rx_flag = 1;
+#endif // (RF24G_DCDC_REMOTER_ENABLE)
 #if 0
     rf24g_recv_info_t *p = (rf24g_recv_info_t *)recv_buff;  
 

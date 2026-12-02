@@ -59,24 +59,36 @@ static volatile u8 flag_sound_triggered_in_colorful_lights =
 static volatile u8 flag_sound_triggered_in_meteor_lights = 0; // 流星灯声控触发
 static volatile u8 flag_sound_triggered_in_motor = 0;         // 电机声控触发
 
-/* 三个标志分别对应三路消费者，互不复位：
- *   RGB / 流星灯 的标志由动画库主动调用 get_xxx() 读取并清零（读后即清）；
+/* 三个标志分别对应三路消费者：
+ *   RGB 灯标志是"整帧有效"：本帧所有 RGB 段调用 get_xxx() 时都只读，
+ *   帧末由 WS2812FX_service() 调用 sound_triggered_by_colorful_lights_clear() 统一清零；
+ *   流星灯标志只有一个段消费，仍由 get_xxx() 读后即清；
  *   电机的标志由电机线程 motor_music_rulation_mode_handle() 读取后
  *   显式调用 sound_triggered_by_motor_clear() 清零。
  * 三个标志都由 led_task 线程写，也基本由 led_task 线程读，
  * 加 volatile 是为了防止编译器把它优化进寄存器导致读到旧值。 */
 
 // 获取 RGB 灯的声控结果
-/* 功能：读取并清零"RGB 灯被声音触发"标志
+/* 功能：读取"RGB 灯被声音触发"标志（只读，不清零）
  * 参数：无
- * 返回：1 表示本次采样周期内有过触发，0 表示没有
- * 副作用：不清零就返回会重复触发，所以这里读后立即清零（读后即清语义）；
+ * 返回：1 表示本帧有过触发，0 表示没有
+ * 副作用：不清零：一帧里 4 个 RGB 段都要读到同一次触发，
+ *         清零由 WS2812FX_service() 在帧末调用
+ *         sound_triggered_by_colorful_lights_clear() 完成；
  *         不阻塞、不投递消息；运行在 led_task 线程（动画库取标志时调用） */
 u8 get_sound_triggered_by_colorful_lights(void)
 {
-    u8 ret = flag_sound_triggered_in_colorful_lights;
+    return flag_sound_triggered_in_colorful_lights;
+}
+
+/* 功能：清零"RGB 灯被声音触发"标志
+ * 参数：无
+ * 返回：无
+ * 副作用：只写标志；由 WS2812FX_service() 在一帧动画的所有 RGB 段都跑完后调用，
+ *         保证 4 颗灯拿到的是同一次触发；运行在 led_task 线程 */
+void sound_triggered_by_colorful_lights_clear(void)
+{
     flag_sound_triggered_in_colorful_lights = 0;
-    return ret;
 }
 
 // 获取流星灯的声控结果

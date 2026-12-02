@@ -277,6 +277,7 @@ void led_rgb_light_apply(u8 light_idx)
     }
 
     if (cfg->mode == LED_MODE_STATIC) {
+        // 静态模式
         effect_cfg = led_effect_cfg_get(LED_EFFECT_STATIC);
         colors[0] = led_color_value_get(cfg->color_id, light_idx);
     } else {
@@ -472,6 +473,40 @@ void led_motor_off(void)
 {
     motor_state.on_off = DEVICE_OFF;
     led_motor_stop_only();
+}
+
+/* @brief 设置电机转速档位并立即按当前模式下发（app 2F 07 与遥控器调速共用）
+    @param speed_index 0 ~ 5（motor_period[] 下标，越小越快），越界按 5（最慢）
+    写 speed_index / period；灯关着只记参数；声控模式只记参数、由状态机调速；
+    其余模式按当前方向/模式重新组包并投递发送；不写 flash；msg_task / led_task */
+void led_motor_set_speed_index(u8 speed_index)
+{
+    if (speed_index >= ARRAY_SIZE(motor_period)) {
+        speed_index = ARRAY_SIZE(motor_period) - 1;
+    }
+    motor_state.speed_index = speed_index;
+    motor_state.period = motor_period[speed_index];
+
+    /* 灯没开：只记参数，不驱动电机 */
+    if (led_state.on_off == DEVICE_OFF) {
+        return;
+    }
+
+    if (motor_state.mode == MOTOR_MODE_MUSIC_RULATION) {
+        /* 声控模式：速度由 motor_music_rulation_mode_handle 用 period 决定 */
+        return;
+    }
+
+    if (motor_state.mode == MOTOR_MODE_FORWARD_REVERSE) {
+        /* 正反转模式：保持当前方向，只更新转速 */
+        motor_package_data(motor_state.dir ? MOTOR_MODE_REVERSE
+                                           : MOTOR_MODE_FORWARD,
+                           motor_state.period);
+    } else {
+        /* 正转 / 反转 / 停止：按模式 + 新转速打包 */
+        motor_package_data(motor_state.mode, motor_state.period);
+    }
+    os_taskq_post("msg_task", 1, MSG_SEQUENCER_ONE_WIRE_SEND_INFO);
 }
 
 /****************************************************************** 总开关 */

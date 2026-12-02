@@ -46,6 +46,7 @@ keil MDK 编译器不支持二进制表示，因此首先要实现binary.h文件
 #include <string.h>
 
 #include "led_strip_sys.h"
+#include "led_strip_voice.h"
 
 
 static uint16_t _rand16seed;
@@ -174,6 +175,10 @@ void WS2812FX_service(void)
     {
       _triggered_by_colorful_lights = false;
     }
+    /* 一帧里所有 RGB 段都已经跑过，声控触发标志到这里统一清零。
+       不能改成在 get_xxx() 里读后即清：那样只有第一个段（第 1 颗灯）
+       能拿到这次声音，其余 3 颗灯永远等不到触发。 */
+    sound_triggered_by_colorful_lights_clear();
 
     if (_triggered_by_meteor_lights)
     {

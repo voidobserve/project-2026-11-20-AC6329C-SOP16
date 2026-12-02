@@ -290,5 +290,8 @@ void led_music_set_phone_color(u8 r, u8 g, u8 b);
 /* 电机：只改 motor_state + 向 msg_task 投递单线发送（异步），不阻塞、不写 flash */
 void led_motor_on(void);
 void led_motor_off(void);
+/* 电机转速档位：index 0~5 对应 motor_period[]（越小越快），越界按 5 处理；
+   灯关着只记参数不驱动，声控模式只记参数；不写 flash */
+void led_motor_set_speed_index(u8 speed_index);
 
 #endif

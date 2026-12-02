@@ -42,16 +42,19 @@
  *   1 码 T1L    : >= 200ns（典型 300）
  *   复位 Trst   : 低电平 >= 200us
  *
- * 9014 驱动级的最终固件参数（42ns 时基）：
- *   0 码 = 966ns 高 + 798ns 低 = 1764ns
- *   1 码 = 1554ns 高 + 798ns 低 = 2352ns
- * 低电平统一 798ns，是为了让 9014 的关断延迟一致；高电平已按 DIN 上
- * 实测的约 660ns 延迟预先加长，DIN 上看到的是规格内的 0/1 码。
+ * 9014 驱动级的最终固件参数（42ns 时基，2026-12 硬件改版后上板标定）：
+ *   0 码 = 336ns 高 + 1260ns 低 = 1596ns
+ *   1 码 = 882ns 高 +  294ns 低 = 1176ns
+ *
+ * LEDC 到灯控芯片（DIN）的信号存在偏移：寄存器计数和 DIN 上的实际波形
+ * 不是“规格名义值 + 固定延迟补偿”的简单关系。早期按 9014 的 660ns 延迟
+ * 预补偿配成 37/19/23/19，在现硬件上驱不动灯珠；改成下面的 21/7/8/30
+ * 后 SM16704PB 正常接收，4 颗灯上板确认正常出光。
  *
  * 注意：9014 是反相级，所以 idle_level=1、out_inv=1，DIN 上才是
- *       空闲低 + 正相归零码。流星灯本次暂不调整，保持原相位/时序。
+ *       空闲低 + 正相归零码。
  *
- * 时序参数与硬件强相关，改动前必须实测 DIN 波形，不要只按计算值调：
+ * 时序参数与硬件强相关，改动前必须实测 DIN 波形 / 上板确认，不要只按计算值调：
  *   - t_unit 是 LEDC 的时间基准（t_42ns = 42ns/单位），
  *     所有 *_cnt 都以它为单位，两个控制器必须用同一时基；
  *   - 0/1 码的"高电平个数"决定 DIN 上的窄脉冲宽度（0 码窄、1 码宽），
@@ -63,30 +66,23 @@
  *     840us，让所有灯珠把收到的数据锁存并重新等待新的帧头。
  *     规格只要求 >= 200us，这里留了 4 倍余量，低速动画下也绝对安全。
  * ------------------------------------------------------------------------- */
-/* 9014 关断延迟补偿（DIN 实测定标）：
-   低电平统一 19 个单位（798ns）后，DIN 上实测延迟约 660~670ns，
-   且 0/1 码一致。高电平按 660ns 预补偿：
-     0 码：23 个单位（966ns）→ DIN 上约 300ns（规格 200~400ns）
-     1 码：37 个单位（1554ns）→ DIN 上约 890ns（规格 800~1000ns）
-   DIN 上低电平约 798+660≈1460ns（0 码 ≥800、1 码 ≥200，均满足；
-   规格只要求低电平 <20us，码元周期 ≥1200ns）。 */
-/* 1 码：PB7 侧高电平 37 * 42ns = 1554ns，DIN 侧约 890ns（规格 800~1000ns） */
-#define LEDC_TIMING_T1H_CNT 37 /* 1554ns -> DIN 约 890ns */
-/* 两个码元共用的低电平长度 19 * 42ns = 798ns，保证 9014 关断延迟一致 */
-#define LEDC_TIMING_T1L_CNT 19 /* 798ns  */
-/* 0 码：PB7 侧高电平 23 * 42ns = 966ns，DIN 侧约 300ns（规格 200~400ns） */
-#define LEDC_TIMING_T0H_CNT 23 /* 966ns  -> DIN 约 300ns */
-/* 0 码的低电平与 1 码相同，同为 798ns */
-#define LEDC_TIMING_T0L_CNT 19 /* 798ns  */
+/* 1 码：高电平 21 * 42ns = 882ns（规格 800~1000ns） */
+#define LEDC_TIMING_T1H_CNT 21 /* 882ns */
+/* 1 码低电平 7 * 42ns = 294ns（规格 >= 200ns） */
+#define LEDC_TIMING_T1L_CNT 7 /* 294ns */
+/* 0 码：高电平 8 * 42ns = 336ns（规格 200~400ns） */
+#define LEDC_TIMING_T0H_CNT 8 /* 336ns */
+/* 0 码低电平 30 * 42ns = 1260ns（规格 >= 800ns） */
+#define LEDC_TIMING_T0L_CNT 30 /* 1260ns */
 
 /**************************  流星灯（单色 8bit/颗）  *************************/
-/* 本次只改幻彩灯：流星灯的相位和时序保持原样，待幻彩灯确认后再统一处理 */
+/* 流星灯与幻彩灯共用同一套 0/1 码计数（单色灯每颗 8bit），极性也与幻彩灯一致 */
 /* LEDC0 控制器配置：PA7 推 12 颗单色灯珠（每颗 8bit，一帧 12 字节）
  *   index      = 0           使用 LEDC0
  *   port       = PA7         数据输出脚
  *   idle_level = 1           帧内空闲时引脚为高电平（与 RGB 通道同一套极性）
- *   out_inv    = 1           码元以反相极性输出（起始为低电平），
- *                            与 RGB 通道一致；本路暂未按 DIN 实测重新标定
+ *   out_inv    = 1           码元从低电平开始（out_inv 是起始电平），
+ *                            与 RGB 通道一致
  *   bit_inv    = 1           8 位镜像：每个字节先发最高位（归零码要求 MSB 先行）
  *   t_unit     = 42ns        时间基准，必须与 RGB 通道相同（两路共用时基）
  *   t1h/t1l    = 21 / 7      1 码：882ns 高 + 294ns 低 = 1176ns
@@ -96,8 +92,8 @@
 static const struct ledc_platform_data ledc_meteor_data = {
     .index = LEDC_INDEX_METEOR, // 控制器号
     .port = LEDC_METEOR_PORT,   // 输出引脚
-    .idle_level = 1,            // 保持原样：空闲高电平
-    .out_inv = 1,               // 保持原样：反相
+    .idle_level = 1,            // 空闲高电平
+    .out_inv = 1,               // 码元从低电平开始（与 RGB 通道一致）
     .bit_inv = 1,               // 取数据时按 8 位镜像
     .t_unit = t_42ns,           // 时间单位
     .t1h_cnt = 21,              // 1码高电平 = 21 * 42ns = 882ns
@@ -115,28 +111,23 @@ static const struct ledc_platform_data ledc_meteor_data = {
  *
  * LEDC1 控制器配置（PB7 经 9014 反相级 -> SM16704PB DIN）：
  *   idle_level = 1  PB7 空闲高 -> 9014 导通 -> DIN 空闲低（灯珠等待帧头）
- *   out_inv    = 1  PB7 每 bit 先低后高 -> 9014 反相后 DIN 先高后低，
- *                   即符合"高电平起始"的归零码；
- *                   out_inv 的反相与 9014 的反相相互抵消，DIN 上是正相
+ *   out_inv    = 1  PB7 每个码元从低电平开始 -> 9014 反相后 DIN 从高电平开始，
+ *                   即符合"高电平起始"的归零码（out_inv 是起始电平，不是输出极性）
  *   bit_inv    = 1  8 位镜像，每字节 MSB 先发（SM16704PB 高位在前）
  *   t_unit     = 42ns（与流星灯同一时基）
- *   0/1 码的四个计数见 LEDC_TIMING_*，已按 9014 的 660ns 延迟预补偿
+ *   0/1 码的四个计数见 LEDC_TIMING_*（2026-12 上板标定，以 DIN 实测为准）
  *   t_rest_cnt = 20000  帧间复位 840us，远大于规格要求的 200us */
 static const struct ledc_platform_data ledc_rgb_data = {
     .index = LEDC_INDEX_RGB,
     .port = LEDC_RGB_PORT,
     .idle_level = 1,  // 空闲高：9014 反相后 DIN 为低
-    .out_inv = 1,     // 反相：9014 再反一次，DIN 为正相
+    .out_inv = 1,     // 码元从低电平开始 -> 9014 反相后 DIN 从高电平开始
     .bit_inv = 1,     // 8 位镜像 -> 每字节高位先发
     .t_unit = t_42ns, // 时间单位 42ns
     .t1h_cnt = LEDC_TIMING_T1H_CNT,
     .t1l_cnt = LEDC_TIMING_T1L_CNT,
     .t0h_cnt = LEDC_TIMING_T0H_CNT,
     .t0l_cnt = LEDC_TIMING_T0L_CNT,
-    // .t1h_cnt = 21,
-    // .t1l_cnt = 7,
-    // .t0h_cnt = 8,
-    // .t0l_cnt = 30,
     .t_rest_cnt = 20000, // 复位信号 = 20000 * 42ns = 840us（>=200us）
     .cbfun = NULL,
 };

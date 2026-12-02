@@ -24,8 +24,10 @@
  *           原子性保证，同样不需要加锁。
  * ========================================================================== */
 
-/* 读取并清零 RGB 灯的声控触发标志：有一次触发返回 1，否则返回 0 */
+/* 读取 RGB 灯的声控触发标志（只读，不清零）：本帧有触发返回 1，否则 0 */
 u8 get_sound_triggered_by_colorful_lights(void); // 获取 RGB 灯的声控结果
+/* 清零 RGB 灯声控触发标志：一帧里所有 RGB 段都读过后，由 WS2812FX_service() 调用 */
+void sound_triggered_by_colorful_lights_clear(void);
 /* 读取并清零流星灯的声控触发标志：有一次触发返回 1，否则返回 0 */
 u8 get_sound_triggered_by_meteor_lights(void);   // 获取流星灯的声控结果
 /* 只读电机声控标志，不清零（清零要用 sound_triggered_by_motor_clear()） */

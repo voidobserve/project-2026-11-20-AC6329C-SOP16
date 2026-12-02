@@ -10,7 +10,7 @@
     例：01 E9 00 01 01 01 = 受控对象开关 -> 开；01 E9 00 04 03 64 = 亮度 -> 100。
     线程：app_protocol_from_ble() 在蓝牙协议栈线程（只拷贝+投递）；
           其它 app_protocol_*()/app_cmd_*() 在 msg_task；
-          app_report_*() 任意线程，只入队，由 usr_ble_task 发出。
+          app_notify_*() 任意线程，只入队，由 usr_ble_task 发出。
 */
 
 /****************************************************************** 帧格式 */
@@ -41,33 +41,33 @@ void app_protocol_parse(const u8 *frame, u16 len);
 /****************************************************************** 上报 */
 /* 上报帧同格式；01 02 只作切灯应答和整包同步的寻址前导（参数帧不带）。 */
 /* 当前受控对象的开关（01 01）：受控是 FF 时是整机总开关，单颗时是该灯开关 */
-void app_report_switch(void);
+void app_notify_switch(void);
 /* 某一颗灯（或全部灯 0xFF，按第 1 颗灯的值）的亮度/模式/速度，各 1 帧，不带 01 02 前导 */
-void app_report_brightness(u8 light_idx);
-void app_report_speed(u8 light_idx);
-void app_report_mode(u8 light_idx);
-void app_report_rgb_value(u8 light_idx);
+void app_notify_brightness(u8 light_idx);
+void app_notify_speed(u8 light_idx);
+void app_notify_mode(u8 light_idx);
+void app_notify_rgb_value(u8 light_idx);
 /* 切灯应答：01 02 前导 + 开关 + 该灯亮度/模式/速度，共 5 帧 */
-void app_report_light_selected(void);
+void app_notify_light_selected(void);
 /* 设备信息（灯具类型） */
-void app_report_device_info(void);
+void app_notify_device_info(void);
 /* 灵敏度 */
-void app_report_sensitivity(void);
+void app_notify_sensitivity(void);
 /* 麦克风类型 / 音乐模式 */
-void app_report_mic_type(void);
-void app_report_music_mode(void);
+void app_notify_mic_type(void);
+void app_notify_music_mode(void);
 /* 流星灯 */
-void app_report_meteor_switch(void);
-void app_report_meteor_speed(void);
-void app_report_meteor_period(void);
-void app_report_meteor_mode(void);
+void app_notify_meteor_switch(void);
+void app_notify_meteor_speed(void);
+void app_notify_meteor_period(void);
+void app_notify_meteor_mode(void);
 /* 电机 */
-void app_report_motor_mode(void);
-void app_report_motor_speed(void);
+void app_notify_motor_mode(void);
+void app_notify_motor_speed(void);
 
 /* 上报全部状态（app 连上 / 收到 01 03 时）：设备信息、灯珠数量、当前受控灯一组
  * （01 02 -> 开关 -> 亮度 -> 模式 -> 速度）、流星灯 4 帧、灵敏度/麦克风/音乐、
  * 电机 2 帧，共 16 帧；只入队。线程：msg_task。 */
-void app_report_all(void);
+void app_notify_all(void);
 
 #endif

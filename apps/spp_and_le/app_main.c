@@ -401,7 +401,7 @@ static void user_msg_task(void)
             break;
 
         case MSG_APP_CONNECTED: // app 连接建立，上报全部状态
-            app_report_all();
+            app_notify_all();
             break;
 
         case MSG_USER_SAVE_INFO: // 请求存盘（延时合并）

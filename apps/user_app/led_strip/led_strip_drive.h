@@ -47,10 +47,11 @@
 #define LED_PIXEL_NUM      (RGB_LIGHT_NUM + METEOR_LED_NUM)
 
 /* 灯珠线序：RGBW 四个通道在数据线上的先后顺序，取 Adafruit_NeoPixel.H 里的
-   NEO_* 类型宏（NEO_RGBW / NEO_GRBW / NEO_RBGW / NEO_BGRW / NEO_WRGB ...）。
+   NEO_* 类型宏（NEO_WBGR / NEO_RGBW / NEO_GRBW / NEO_RBGW / NEO_BGRW ...）。
 
    *** 换灯珠型号、改板导致线序变化时，只改这一行 ***
-     - SM16704PB（本工程默认）：R,G,B,W  -> NEO_RGBW
+     - 本工程现用 SM16704PB 模组：W,B,G,R -> NEO_WBGR（默认）
+     - SM16704PB 规格书标称：R,G,B,W -> NEO_RGBW
      - SK6812 / WS2812B-RGBW 常见：G,R,B,W -> NEO_GRBW
 
    注意：
@@ -63,7 +64,7 @@
         本头文件不需要 include 它。
 
    详见 docs/用户区域功能与流程.md §2.5。 */
-#define LED_PIXEL_SEQUENCE NEO_RGBW
+#define LED_PIXEL_SEQUENCE NEO_WBGR
 
 /* 两个 ledc 控制器的编号（芯片内有 LEDC0 / LEDC1 两路独立的归零码发生器）
    两路可以各自发送、互不阻塞，所以 RGBW 灯和流星灯能各跑各的动画帧。

@@ -81,7 +81,8 @@ static const u8 app_id_motor_speed[] = {0x2F, 0x07};
 /****************************************************************** 组包发送 */
 /* 组一帧 [01 E9 00]+[id]+[value] 入队；超过 APP_FRAME_MAX_LEN 整帧丢弃，不截断。
  * 副作用：只入队（队列满时 param_put 覆盖最旧帧）。线程：任意线程。 */
-static void app_frame_send(const u8 *id, u8 id_len, const u8 *value, u8 val_len)
+static void app_notify_frame(const u8 *id, u8 id_len, const u8 *value,
+                             u8 val_len)
 {
     /* 组帧缓冲：只在栈上使用，入队时 param_put 会自己再拷一份 */
     u8 buf[APP_FRAME_MAX_LEN];
@@ -112,21 +113,21 @@ static void app_frame_send(const u8 *id, u8 id_len, const u8 *value, u8 val_len)
 }
 
 /* 组一帧只有 1 个 u8 参数的上报并入队（同上，只入队）。 */
-static void app_frame_send_u8(const u8 *id, u8 id_len, u8 value)
+static void app_notify_u8(const u8 *id, u8 id_len, u8 value)
 {
-    app_frame_send(id, id_len, &value, 1);
+    app_notify_frame(id, id_len, &value, 1);
 }
 
 /****************************************************************** 上报实现 */
 /* 上报 01 01：参数 = 受控对象的开关（全部灯为整机，单颗为该灯）；入队 1 帧。 */
-void app_report_switch(void)
+void app_notify_switch(void)
 {
     /* 参数 1 字节：全部灯给整机开关，单颗灯给该灯的有效开关 */
     u8 on = (led_state.active_light_idx == LED_LIGHT_ALL)
                 ? led_state.on_off
                 : led_get_light_switch(led_state.active_light_idx);
 
-    app_frame_send_u8(app_id_switch, ARRAY_SIZE(app_id_switch), on);
+    app_notify_u8(app_id_switch, ARRAY_SIZE(app_id_switch), on);
 }
 
 /* 取参数用的灯号：0xFF（全部灯）按第 1 颗灯的值上报；不做越界判断。 */
@@ -136,19 +137,19 @@ static u8 app_read_light_idx(u8 light_idx)
 }
 
 /* 上报 01 02：灯索引 + 总灯数，标识后续数据属于哪颗灯（0xFF=全部）；1 帧。 */
-static void app_report_light_target(u8 light_idx)
+static void app_notify_light_target(u8 light_idx)
 {
     u8 buf[2];
 
     /* buf[0] = 灯索引（0xFF 表示全部）；buf[1] = 总灯数 */
     buf[0] = light_idx;
     buf[1] = (led_state.light_num > 0) ? led_state.light_num : LED_LIGHT_NUM;
-    app_frame_send(app_id_light_target, ARRAY_SIZE(app_id_light_target), buf,
-                   2);
+    app_notify_frame(app_id_light_target, ARRAY_SIZE(app_id_light_target), buf,
+                     2);
 }
 
 /* 上报 04 03：该灯亮度，1 帧，不带 01 02 前导；越界灯号不上报。 */
-void app_report_brightness(u8 light_idx)
+void app_notify_brightness(u8 light_idx)
 {
     u8 idx = app_read_light_idx(light_idx);
 
@@ -157,12 +158,12 @@ void app_report_brightness(u8 light_idx)
         return;
     }
 
-    app_frame_send_u8(app_id_brightness, ARRAY_SIZE(app_id_brightness),
-                      led_state.rgb[idx].brightness);
+    app_notify_u8(app_id_brightness, ARRAY_SIZE(app_id_brightness),
+                  led_state.rgb[idx].brightness);
 }
 
 /* 上报 04 04：该灯速度，1 帧，不带前导；越界灯号不上报。 */
-void app_report_speed(u8 light_idx)
+void app_notify_speed(u8 light_idx)
 {
     u8 idx = app_read_light_idx(light_idx);
 
@@ -171,12 +172,12 @@ void app_report_speed(u8 light_idx)
         return;
     }
 
-    app_frame_send_u8(app_id_speed, ARRAY_SIZE(app_id_speed),
-                      led_state.rgb[idx].speed);
+    app_notify_u8(app_id_speed, ARRAY_SIZE(app_id_speed),
+                  led_state.rgb[idx].speed);
 }
 
 /* 上报 04 02：该灯模式，1 帧（内部模式经 led_get_app_mode() 转 app 模式号）。 */
-void app_report_mode(u8 light_idx)
+void app_notify_mode(u8 light_idx)
 {
     u8 idx = app_read_light_idx(light_idx);
 
@@ -185,12 +186,12 @@ void app_report_mode(u8 light_idx)
         return;
     }
 
-    app_frame_send_u8(app_id_mode, ARRAY_SIZE(app_id_mode),
-                      led_get_app_mode(idx));
+    app_notify_u8(app_id_mode, ARRAY_SIZE(app_id_mode),
+                  led_get_app_mode(idx));
 }
 
 /* 上报 04 01 1E：该灯静态色 R G B，1 帧（W 通道不上报）。 */
-void app_report_rgb_value(u8 light_idx)
+void app_notify_rgb_value(u8 light_idx)
 {
     u8 buf[3];
     u8 idx = app_read_light_idx(light_idx);
@@ -203,35 +204,36 @@ void app_report_rgb_value(u8 light_idx)
     /* 取当前静态色（内部按 RGBW 存储，这里只取 RGB） */
     led_get_static_rgb(idx, &buf[0], &buf[1], &buf[2]);
 
-    app_frame_send(app_id_static_rgb, ARRAY_SIZE(app_id_static_rgb), buf, 3);
+    app_notify_frame(app_id_static_rgb, ARRAY_SIZE(app_id_static_rgb), buf, 3);
 }
 
 /* 切灯应答：01 02 前导 + 开关 + 亮度/模式/速度，共 5 帧（0xFF 时参数按第 1 颗灯）。 */
-void app_report_light_selected(void)
+void app_notify_light_selected(void)
 {
     /* 1) 前导帧：确认当前受控灯（0 ~ 3 或 0xFF=全部） */
-    app_report_light_target(led_state.active_light_idx);
-    /* 2) 当前受控对象的开关（01 01 的语义跟着受控对象走，见 app_report_switch） */
-    app_report_switch();
+    app_notify_light_target(led_state.active_light_idx);
+    /* 2) 当前受控对象的开关（01 01 的语义跟着受控对象走，见 app_notify_switch） */
+    app_notify_switch();
     /* 3) 该灯的 3 个参数：0xFF 时 app_read_light_idx() 会取第 1 颗灯 */
-    app_report_brightness(led_state.active_light_idx);
-    app_report_mode(led_state.active_light_idx);
-    app_report_speed(led_state.active_light_idx);
+    app_notify_brightness(led_state.active_light_idx);
+    app_notify_mode(led_state.active_light_idx);
+    app_notify_speed(led_state.active_light_idx);
 }
 
 /* 上报 07 01：固定 0x01 + 灯具类型 RGBW，1 帧。 */
-void app_report_device_info(void)
+void app_notify_device_info(void)
 {
     u8 buf[2];
 
     /* buf[0] 固定字段标识 0x01；buf[1] 灯具类型 */
     buf[0] = 0x01;              // 灯具类型
     buf[1] = APP_LED_TYPE_RGBW; // RGBW（与旧协议保持一致）
-    app_frame_send(app_id_device_info, ARRAY_SIZE(app_id_device_info), buf, 2);
+    app_notify_frame(app_id_device_info, ARRAY_SIZE(app_id_device_info), buf,
+                     2);
 }
 
 /* 上报 04 08：灯珠数量，16 位大端 2 字节参数，1 帧。 */
-static void app_report_led_num(void)
+static void app_notify_led_num(void)
 {
     u8 buf[2];
     u16 num = RGB_LIGHT_NUM;
@@ -239,100 +241,100 @@ static void app_report_led_num(void)
     /* 16 位数量拆成高、低两个字节（大端） */
     buf[0] = APP_LED_NUM_HI(num);
     buf[1] = APP_LED_NUM_LO(num);
-    app_frame_send(app_id_led_num, ARRAY_SIZE(app_id_led_num), buf, 2);
+    app_notify_frame(app_id_led_num, ARRAY_SIZE(app_id_led_num), buf, 2);
 }
 
 /* 上报 2F 05：声控灵敏度 0~100（音乐/流星灯/电机共用一份），1 帧。 */
-void app_report_sensitivity(void)
+void app_notify_sensitivity(void)
 {
-    app_frame_send_u8(app_id_sensitivity, ARRAY_SIZE(app_id_sensitivity),
-                      led_state.music.sensitivity);
+    app_notify_u8(app_id_sensitivity, ARRAY_SIZE(app_id_sensitivity),
+                  led_state.music.sensitivity);
 }
 
 /* 上报 06 07：麦克风类型，0 手机麦 / 1 外麦，1 帧。 */
-void app_report_mic_type(void)
+void app_notify_mic_type(void)
 {
-    app_frame_send_u8(app_id_mic_type, ARRAY_SIZE(app_id_mic_type),
-                      led_state.music.mic_type);
+    app_notify_u8(app_id_mic_type, ARRAY_SIZE(app_id_mic_type),
+                  led_state.music.mic_type);
 }
 
 /* 上报 06 06：声控模式 0~3，1 帧。 */
-void app_report_music_mode(void)
+void app_notify_music_mode(void)
 {
-    app_frame_send_u8(app_id_music_mode, ARRAY_SIZE(app_id_music_mode),
-                      led_state.music.mode);
+    app_notify_u8(app_id_music_mode, ARRAY_SIZE(app_id_music_mode),
+                  led_state.music.mode);
 }
 
 /* 上报 2F 02：流星灯开关，1 开 / 2 关（内部 DEVICE_ON 转换），1 帧。 */
-void app_report_meteor_switch(void)
+void app_notify_meteor_switch(void)
 {
     /* app 侧：1 开启，2 关闭 */
-    app_frame_send_u8(app_id_meteor_switch, ARRAY_SIZE(app_id_meteor_switch),
-                      (led_state.meteor.on_off == DEVICE_ON) ? 1 : 2);
+    app_notify_u8(app_id_meteor_switch, ARRAY_SIZE(app_id_meteor_switch),
+                  (led_state.meteor.on_off == DEVICE_ON) ? 1 : 2);
 }
 
 /* 上报 2F 01：流星灯速度 0~100，1 帧。 */
-void app_report_meteor_speed(void)
+void app_notify_meteor_speed(void)
 {
-    app_frame_send_u8(app_id_meteor_speed, ARRAY_SIZE(app_id_meteor_speed),
-                      led_state.meteor.speed);
+    app_notify_u8(app_id_meteor_speed, ARRAY_SIZE(app_id_meteor_speed),
+                  led_state.meteor.speed);
 }
 
 /* 上报 2F 03：流星灯周期 2~20 秒，1 帧。 */
-void app_report_meteor_period(void)
+void app_notify_meteor_period(void)
 {
-    app_frame_send_u8(app_id_meteor_period, ARRAY_SIZE(app_id_meteor_period),
-                      led_state.meteor.period);
+    app_notify_u8(app_id_meteor_period, ARRAY_SIZE(app_id_meteor_period),
+                  led_state.meteor.period);
 }
 
 /* 上报 2F 00：流星灯模式 1~16，1 帧。 */
-void app_report_meteor_mode(void)
+void app_notify_meteor_mode(void)
 {
-    app_frame_send_u8(app_id_meteor_mode, ARRAY_SIZE(app_id_meteor_mode),
-                      (u8)led_state.meteor.mode);
+    app_notify_u8(app_id_meteor_mode, ARRAY_SIZE(app_id_meteor_mode),
+                  (u8)led_state.meteor.mode);
 }
 
 /* 上报 2F 06：电机模式 MOTOR_MODE_*，1 帧。 */
-void app_report_motor_mode(void)
+void app_notify_motor_mode(void)
 {
-    app_frame_send_u8(app_id_motor_mode, ARRAY_SIZE(app_id_motor_mode),
-                      motor_state.mode);
+    app_notify_u8(app_id_motor_mode, ARRAY_SIZE(app_id_motor_mode),
+                  motor_state.mode);
 }
 
 /* 上报 2F 07：电机转速值 period（不是索引），1 帧。 */
-void app_report_motor_speed(void)
+void app_notify_motor_speed(void)
 {
-    app_frame_send_u8(app_id_motor_speed, ARRAY_SIZE(app_id_motor_speed),
-                      motor_state.period);
+    app_notify_u8(app_id_motor_speed, ARRAY_SIZE(app_id_motor_speed),
+                  motor_state.period);
 }
 
 /* 上报全部状态：设备信息、灯珠数量、当前受控灯一组(5)、流星灯(4)、
  * 灵敏度/麦克风/音乐(3)、电机(2)，共 16 帧；只入队。线程：msg_task。 */
-void app_report_all(void)
+void app_notify_all(void)
 {
     /* 设备信息 + 灯珠数量，app 靠这两帧确定 UI 规模 */
-    app_report_device_info();
-    app_report_led_num();
+    app_notify_device_info();
+    app_notify_led_num();
 
     /* 只报“当前受控灯”这一组：前导 -> 开关 -> 亮度 -> 模式 -> 速度 */
-    app_report_light_target(led_state.active_light_idx);
-    app_report_switch();
-    app_report_brightness(led_state.active_light_idx);
-    app_report_mode(led_state.active_light_idx);
-    app_report_speed(led_state.active_light_idx);
+    app_notify_light_target(led_state.active_light_idx);
+    app_notify_switch();
+    app_notify_brightness(led_state.active_light_idx);
+    app_notify_mode(led_state.active_light_idx);
+    app_notify_speed(led_state.active_light_idx);
 
     /* 流星灯 */
-    app_report_meteor_switch();
-    app_report_meteor_speed();
-    app_report_meteor_mode();
-    app_report_meteor_period();
+    app_notify_meteor_switch();
+    app_notify_meteor_speed();
+    app_notify_meteor_mode();
+    app_notify_meteor_period();
 
     /* 灵敏度与电机 */
-    app_report_sensitivity();
-    app_report_mic_type();
-    app_report_music_mode();
-    app_report_motor_mode();
-    app_report_motor_speed();
+    app_notify_sensitivity();
+    app_notify_mic_type();
+    app_notify_music_mode();
+    app_notify_motor_mode();
+    app_notify_motor_speed();
 }
 
 /****************************************************************** 指令表 */
@@ -428,7 +430,7 @@ void app_protocol_parse(const u8 *frame, u16 len)
     /* 2. 兼容不带前缀的 4 字节短帧 01 02 灯索引 总灯数：必须放在前缀校验之前，处理完直接返回 */
     if (len == 4 && frame[0] == 0x01 && frame[1] == 0x02) {
         led_set_light_target(frame[2], frame[3]);
-        app_report_light_selected();
+        app_notify_light_selected();
         return;
     }
 

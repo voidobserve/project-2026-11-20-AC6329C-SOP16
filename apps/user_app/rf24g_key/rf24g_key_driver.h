@@ -232,16 +232,50 @@ enum
 #define RF24G_KEY_SCAN_FILTER_TIME_MS (0) // 2.4G遥控器按键消抖延时
 
 /*
-    用 AK803-SOP16 写的遥控器
-    完整的功能有28个按键，对应的格式头
+    2.4G 遥控器帧格式选择开关
 
-    0x53 0x4A
-    对应 ASCII 的"SJ"
+    RF24G_DCDC_REMOTER_ENABLE
+        1 = 目前调试用的老 DCDC（0xDC 0xDC）28 键遥控器（默认值，客户在用）
+        0 = 换成新的 SJ-xx 遥控器（本工程型号为 SJ-00）
 
-    旧版的格式头是 0xDC DC
+    老 DCDC 帧：adv data 的 [5][6] 是 0xDC 0xDC 格式头，[7] 是键值；
+    新 SJ-xx 帧：adv data 的 [5][6][7] 是 ASCII 的 "SJ-"，[8][9] 是型号的
+    两位大写十六进制 ASCII，[10] 是键值（完整帧格式见 docs 的 §7.1）。
+
+    开关置 0 后只认 SJ-00，不再兼容老的 0xDC 0xDC 帧。
 */
-#define REMOTE_TYPE_28KEY_HEADER_1 0xDC
-#define REMOTE_TYPE_28KEY_HEADER_2 0xDC
+#define RF24G_DCDC_REMOTER_ENABLE 1
+
+/* 老 DCDC（0xDC 0xDC）28 键遥控器的帧，开关 = 1 时使用 */
+#define REMOTE_TYPE_28KEY_HEADER_1 0xDC // 老帧格式头第 1 字节
+#define REMOTE_TYPE_28KEY_HEADER_2 0xDC // 老帧格式头第 2 字节
+#define RF24G_LEGACY_OFF_HDR1 (5) // 格式头第 1 字节在 adv data 中的偏移
+#define RF24G_LEGACY_OFF_HDR2 (6) // 格式头第 2 字节偏移
+#define RF24G_LEGACY_OFF_KEY (7) // 键值偏移
+#define RF24G_LEGACY_RX_LEN_MIN (10) // 老帧最短长度
+
+/* 新 SJ-xx 帧的协议事实，不受上面的开关影响。
+   帧里的 [11] 是协议版本字节（发送端固定 0x10），本机当前不校验，靠型号字节区分产品 */
+#define RF24G_OFF_HDR (5) // "SJ-" 中 'S' 的偏移
+#define RF24G_OFF_HDR_J (6) // "SJ-" 中 'J' 的偏移
+#define RF24G_OFF_HDR_DASH (7) // "SJ-" 中 '-' 的偏移
+#define RF24G_OFF_MODEL_HI (8) // 型号高位 ASCII 偏移
+#define RF24G_OFF_MODEL_LO (9) // 型号低位 ASCII 偏移
+#define RF24G_OFF_KEY (10) // 键值偏移
+#define RF24G_RX_LEN_MIN (11) // 至少要包含到 [10] 键值
+#define RF24G_HDR_CHAR_S (0x53) // 'S'
+#define RF24G_HDR_CHAR_J (0x4A) // 'J'
+#define RF24G_HDR_CHAR_DASH (0x2D) // '-'
+#define RF24G_MODEL_28KEY_MOTOR (0x00) // SJ-00：28 键 + 电机
+
+/* 型号两位十六进制 ASCII 解析成 u8 时用到的常量 */
+#define RF24G_ASCII_ZERO (0x30) // '0'
+#define RF24G_ASCII_NINE (0x39) // '9'
+#define RF24G_ASCII_A (0x41) // 'A'
+#define RF24G_ASCII_F (0x46) // 'F'
+#define RF24G_HEX_A_VALUE (10) // 'A' 代表的十六进制数值
+#define RF24G_HEX_NIBBLE_SHIFT (4) // 高半字节左移位数
+#define RF24G_HEX_INVALID (0xFF) // 型号解析遇到非法字符时的返回值
 
 extern volatile struct key_driver_para rf24g_scan_para;
 

@@ -12,7 +12,7 @@
 
 /* 01 02：选灯，frame[5]=灯索引(0~3/0xFF)，frame[6]=总灯数(可选)；回切灯应答 5 帧 */
 void app_cmd_light_target(const u8 *frame, u16 len); // 01 02：选择要控制的灯
-/* 01 03：app 请求同步全部状态，回 app_report_all() 整包 16 帧；不改任何灯效 */
+/* 01 03：app 请求同步全部状态，回 app_notify_all() 整包 16 帧；不改任何灯效 */
 void app_cmd_sync_all(const u8 *frame, u16 len);     // 01 03：与 app 同步全部状态
 /* 01 01：开关，frame[5]=0x01 开/其它关；全部灯=整机(回 4 帧)，单颗只开关该灯(回 1 帧) */
 void app_cmd_switch(const u8 *frame, u16 len);       // 01 01：当前受控对象的开关
